@@ -56,19 +56,19 @@ Every WebPKI CA is now expected to implement pre-issuance certificate linting. T
 ## Supported linters
 
 General-purpose linters:
-- [certlint](https://github.com/certlint/certlint): Certificate linter (CABForum TLS; RFC5280).
-- [pkilint](https://github.com/digicert/pkilint): Certificate, CRL, and OCSP response linter (CABForum TLS and S/MIME; ETSI EN 319 412 and TS 119 495; RFC5280).
-- [x509lint](https://github.com/kroeckx/x509lint): Certificate linter (CABForum TLS; RFC5280).
-- [zlint](https://github.com/zmap/zlint): Certificate and CRL linter (CABForum TLS, S/MIME, and Code Signing; ETSI EN 319 412 and TS 119 495; RFC5280).
+- [certlint](https://github.com/certlint/certlint): Certificate linter (CABForum TLS; RFC5280). See the [certlint integration guide](doc/linters/certlint.md).
+- [pkilint](https://github.com/digicert/pkilint): Certificate, CRL, and OCSP response linter (CABForum TLS and S/MIME; ETSI EN 319 412 and TS 119 495; RFC5280). See the [pkilint integration guide](doc/linters/pkilint.md).
+- [x509lint](https://github.com/kroeckx/x509lint): Certificate linter (CABForum TLS; RFC5280). See the [x509lint integration guide](doc/linters/x509lint.md).
+- [zlint](https://github.com/zmap/zlint): Certificate and CRL linter (CABForum TLS, S/MIME, and Code Signing; ETSI EN 319 412 and TS 119 495; RFC5280). See the [zlint integration guide](doc/linters/zlint.md).
 
 Special-purpose linters:
-- [badkeys](https://github.com/badkeys/badkeys): Detects various public key vulnerabilities.
-- [ctlint](https://github.com/crtsh/ctlint): Detects non-compliance with browser CT policies, in precertificates and embedded SCT lists.
-- [dwklint](https://github.com/CVE-2008-0166/dwklint): Detects Debian weak keys (CVE-2008-0166), as required by CABForum Ballot [SC-73](https://github.com/cabforum/servercert/pull/500/files#diff-e0ac1bd190515a4f2ec09139d395ef6a8c7e9e5b612957c1f5a2dea80c6a6cfeR1705).
+- [badkeys](https://github.com/badkeys/badkeys): Detects various public key vulnerabilities; see the [badkeys integration guide](doc/linters/badkeys.md).
+- [ctlint](https://github.com/crtsh/ctlint): Detects non-compliance with browser CT policies, in precertificates and embedded SCT lists; see the [ctlint integration guide](doc/linters/ctlint.md).
+- [dwklint](https://github.com/CVE-2008-0166/dwklint): Detects Debian weak keys (CVE-2008-0166), as required by CABForum Ballot [SC-73](https://github.com/cabforum/servercert/pull/500/files#diff-e0ac1bd190515a4f2ec09139d395ef6a8c7e9e5b612957c1f5a2dea80c6a6cfeR1705). See the [dwklint integration guide](doc/linters/dwklint.md).
 - [ftfy](https://github.com/rspeer/python-ftfy): Detects mojibake (character encoding mix-ups); see the [FTFY integration guide](doc/linters/ftfy.md).
-- [paranoid](https://github.com/google/paranoid_crypto): Checks RSA/EC public keys and ECDSA signatures for cryptographic weaknesses. (NOTE: Since this linter is typically 50x slower than any of the other linters, it is **enabled by default only for CA certificate profiles**; it can be enabled for leaf certificate, CRL, and OCSP response profiles via configuration).
-- [pwnedkeys](https://pwnedkeys.com): Detects compromised keys, where the private key was found "in the wild" and reported to the Pwnedkeys service. (NOTE: Since this linter currently involve calling an external API over the internet, it is **disabled by default**; to enable it via an environment variable, set `PKIMETAL_LINTER_PWNEDKEYS_NUMGOROUTINES=<n>` where `<n>` is an integer greater than zero).
-- [rocacheck](https://github.com/titanous/rocacheck): Detects ROCA weak keys (CVE-2017-15361), as required by CABForum Ballot [SC-73](https://github.com/cabforum/servercert/pull/500/files#diff-e0ac1bd190515a4f2ec09139d395ef6a8c7e9e5b612957c1f5a2dea80c6a6cfeR1706).
+- [paranoid](https://github.com/google/paranoid_crypto): Checks RSA/EC public keys and ECDSA signatures for cryptographic weaknesses. (NOTE: Since this linter is typically 50x slower than any of the other linters, it is **enabled by default only for CA certificate profiles**; it can be enabled for leaf certificate, CRL, and OCSP response profiles via configuration). See the [Paranoid integration guide](doc/linters/paranoid.md).
+- [pwnedkeys](https://pwnedkeys.com): Detects compromised keys, where the private key was found "in the wild" and reported to the Pwnedkeys service. (NOTE: Since this linter currently involve calling an external API over the internet, it is **disabled by default**; to enable it via an environment variable, set `PKIMETAL_LINTER_PWNEDKEYS_NUMGOROUTINES=<n>` where `<n>` is an integer greater than zero). See the [Pwnedkeys integration guide](doc/linters/pwnedkeys.md).
+- [rocacheck](https://github.com/titanous/rocacheck): Detects ROCA weak keys (CVE-2017-15361), as required by CABForum Ballot [SC-73](https://github.com/cabforum/servercert/pull/500/files#diff-e0ac1bd190515a4f2ec09139d395ef6a8c7e9e5b612957c1f5a2dea80c6a6cfeR1706). See the [rocacheck integration guide](doc/linters/rocacheck.md).
 - [section7](https://github.com/cps-kit/section7): Checks certificates and precertificates against operator-supplied CPS certificate profiles. Disabled by default; enable it and configure a profile directory as described in the [section7 integration guide](doc/linters/section7.md).
 
 External endpoints can be added as linters without rebuilding pkimetal; see [Remote linters](doc/linters/remote.md).
