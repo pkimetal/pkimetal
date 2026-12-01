@@ -103,7 +103,7 @@ func startExample(t *testing.T) string {
 		return ""
 	}
 	binary := filepath.Join(t.TempDir(), "subjectcn")
-	build := exec.Command(goBinary, "build", "-o", binary, "github.com/pkimetal/pkimetal/examples/remotelinter/subjectcn")
+	build := exec.Command(goBinary, "build", "-o", binary, "github.com/pkimetal/pkimetal/examples/remote/subjectcn")
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("building the example endpoint: %v\n%s", err, output)

@@ -88,7 +88,7 @@ jobs:
         # Served on the runner and used via testcases/remotelinter.yaml (checked in
         # the "Smoke test endpoints" step).
         run: |
-          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/subjectcn" ./examples/remotelinter/subjectcn
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/subjectcn" ./examples/remote/subjectcn
           nohup "$RUNNER_TEMP/subjectcn" -listen :9000 > "$RUNNER_TEMP/subjectcn.log" 2>&1 &
 
       - name: Build Docker image

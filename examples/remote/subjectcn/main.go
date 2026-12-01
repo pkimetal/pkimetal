@@ -4,7 +4,7 @@
 // It answers POST requests in pkimetal's remote linter format and warns when a
 // certificate's Subject CN contains "example".  Run it with:
 //
-//	go run ./examples/remotelinter/subjectcn -listen :8000
+//	go run ./examples/remote/subjectcn -listen :8000
 package main
 
 import (

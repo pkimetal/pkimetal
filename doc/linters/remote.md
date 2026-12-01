@@ -87,10 +87,10 @@ Each failure is also logged as a warning (`Remote linter request failed`, with t
 
 ## Example
 
-[`examples/remotelinter/subjectcn`](../../examples/remotelinter/subjectcn/main.go) is a complete example endpoint in Go. It warns when a certificate's Subject CN contains "example".
+[`examples/remote/subjectcn`](../../examples/remote/subjectcn/main.go) is a complete example endpoint in Go. It warns when a certificate's Subject CN contains "example".
 
 ```bash
-go run ./examples/remotelinter/subjectcn -listen :8000 &
+go run ./examples/remote/subjectcn -listen :8000 &
 mkdir -p config
 cat > config/config.yaml <<'EOF'
 linter:
