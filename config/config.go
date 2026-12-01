@@ -200,7 +200,7 @@ func init() {
 }
 
 func initViper() error {
-	// Imports config file values from least to most specific.
+	// Search these paths in order when no explicit config file is selected.
 	viper.SetConfigName("config.yaml")
 	viper.SetConfigType("yaml")
 	viper.AddConfigPath("/config")  // /config/config.yaml
@@ -268,8 +268,19 @@ func initViper() error {
 	viper.SetDefault("logging.samplingInitial", math.MaxInt)    // When both of these are set to MaxInt, sampling is disabled.
 	viper.SetDefault("logging.samplingThereafter", math.MaxInt) // See https://pkg.go.dev/go.uber.org/zap/zapcore#NewSamplerWithOptions for more information.
 
-	// Render results to Config Struct.
-	_ = viper.ReadInConfig() // Ignore errors, because we also support reading config from environment variables.
+	configFileEnv := strings.ToUpper(ApplicationNamespace) + "_CONFIG_FILE"
+	if configFile, specified := os.LookupEnv(configFileEnv); specified {
+		if configFile == "" {
+			return fmt.Errorf("%s must not be empty", configFileEnv)
+		}
+		viper.SetConfigFile(configFile)
+		if err := viper.ReadInConfig(); err != nil {
+			return fmt.Errorf("reading config file %q: %w", configFile, err)
+		}
+	} else {
+		_ = viper.ReadInConfig() // Preserve optional default-file behavior.
+	}
+
 	return viper.Unmarshal(&Config)
 }
 
