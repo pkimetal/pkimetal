@@ -69,7 +69,7 @@ The endpoint responds with HTTP status 200 and a JSON array of findings, in the 
 
 Severity levels are ranked for response filtering and are not normalized risk scores across linter engines. See [severity levels and integration differences](pkimetal.md#severity-levels).
 
-[`doc/remote-linter-openapi.yaml`](../remote-linter-openapi.yaml) describes this request and response as an OpenAPI document.
+[`doc/remote-openapi.yaml`](../remote-openapi.yaml) describes this request and response as an OpenAPI document.
 
 ## Failures
 

@@ -88,7 +88,7 @@ Severity | Typical use | Important variation
 `meta` | pkimetal's profile, linter availability, timing, and version information; not a diagnostic finding | Reserved for pkimetal's own metadata and cannot be returned by a remote linter.
 `debug` | Detailed diagnostic information | Some integrations or endpoints may emit it; it is normally useful only when explicitly requested.
 `info` | Informational result or an affirmative check with no issue found | Examples include a key not found to be weak, or a check skipped because there was nothing to inspect.
-`notice` | A noteworthy condition that is not necessarily a lint failure | Pwnedkeys and remote-linter timeouts default to this level; it can also mean a check had limited coverage.
+`notice` | A noteworthy condition that is not necessarily a lint failure | Pwnedkeys and remote linter timeouts default to this level; it can also mean a check had limited coverage.
 `warning` | A possible issue, unsupported case, or suggested correction | Examples include unsupported key types and text that a normalizer would change. A violation of an applicable normative `SHOULD`/`SHOULD NOT` requirement is commonly reported at this level.
 `error` | A substantive lint finding | Many integrations use it for violations. A violation of an applicable normative `MUST`/`MUST NOT` requirement is commonly reported at this level.
 `bug` | More severe than `error` in pkimetal's ordering | Some upstream tools use it for their own findings. Pwnedkeys and remote linters use it by default for API/request errors.
