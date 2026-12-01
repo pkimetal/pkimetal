@@ -50,11 +50,22 @@ These endpoints are **disabled by default**. Set `server.enableDebugEndpoints` t
 
 pkimetal uses [Viper](https://github.com/spf13/viper) to read configuration settings from environment variables and/or a `config.yaml` file.
 
-Configuration files are searched for in the following locations (from least to most specific):
+By default, the first configuration file found is used, searching these locations in order:
 
 1. `/config/config.yaml`
 2. `./config/config.yaml`
 3. `./config.yaml`
+
+To use a different YAML file, set `PKIMETAL_CONFIG_FILE` to its path. Relative paths are resolved from pkimetal's working directory. When this variable is set, pkimetal reads only that file instead of searching the default locations, and fails to start if the path is empty or the file cannot be read or parsed. Other configuration environment variables still override the file.
+
+For example, to use `custom.yaml` with Docker:
+
+```bash
+docker run -p 8080:8080 \
+  --mount type=bind,src="$PWD/custom.yaml",dst=/config/custom.yaml,readonly \
+  -e PKIMETAL_CONFIG_FILE=/config/custom.yaml \
+  pkimetal
+```
 
 For a full list of configuration options and their default values, please consult the [config.go](/config/config.go) source code.
 
