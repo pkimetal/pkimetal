@@ -6,6 +6,3 @@ npm ci --no-audit --no-fund
 export REDOCLY_SUPPRESS_NOTIFICATIONS=true REDOCLY_TELEMETRY=off
 ./node_modules/.bin/redocly build-docs doc/openapi.yaml -o doc/openapi.html
 ./node_modules/.bin/redocly build-docs doc/remote-openapi.yaml -o doc/remote-openapi.html
-
-
-
