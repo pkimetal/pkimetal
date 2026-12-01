@@ -4,6 +4,8 @@
 
 An [OpenAPI](https://swagger.io/specification/) definition for pkimetal is provided by [openapi.yaml](/doc/openapi.yaml) and rendered in HTML [here](https://pkimetal.github.io/pkimetal/openapi.html).
 
+The API implemented by remote linter endpoints is defined in [remote-openapi.yaml](remote-openapi.yaml) and rendered in [HTML](https://pkimetal.github.io/pkimetal/remote-openapi.html). See [Remote linters](linters/remote.md) for configuration and usage.
+
 ## POST parameters
 
 The HTTP POST API endpoints all accept the following common parameters:
