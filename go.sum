@@ -14,8 +14,8 @@ github.com/cps-kit/section7 v0.1.0 h1:9WmArBEGkPLw9Sm/jpr34e6ELpXsAio/F8L2ujhrMD
 github.com/cps-kit/section7 v0.1.0/go.mod h1:QAM2nXqKpy/xL5tMts8XadCwBL9y4UP8EnK221DSpe0=
 github.com/crtsh/ccadb_data v1.20261204.234137 h1:5zRJ/Wcqf0bC60ZK6Kfk0iVtr4YYgUKiSQVUqz9v1mI=
 github.com/crtsh/ccadb_data v1.20261204.234137/go.mod h1:7CKi+iUguHfFbeHyHN4vFuT1BPO4D+6dtu5nHPn3BTE=
-github.com/crtsh/ctlint v0.0.0-20261127113225-94c5ac59712d h1:3eq+dFiyyTrZTt1o6uC6g+RahNyuMeOnUX7OW1012QU=
-github.com/crtsh/ctlint v0.0.0-20261127113225-94c5ac59712d/go.mod h1:GiMFw5YEJwmDHFGTRL0OqH95jKr6f2gauc0eF31xUuk=
+github.com/crtsh/ctlint v0.0.0-20261207110708-a5ffdeacb1e6 h1:f5s5GvzL7gGIqqe8BmojLTV5FygI3uoISRQK5JZNtz8=
+github.com/crtsh/ctlint v0.0.0-20261207110708-a5ffdeacb1e6/go.mod h1:XiiNM+EygUQ2KY3HEoqKIduYOyi6k+5usnc0qGzIZzQ=
 github.com/crtsh/ctloglists v1.20261127.113000 h1:QxVbQ29awUPWg8LboMygeircAQPHJY9QAcdBw9lb+L4=
 github.com/crtsh/ctloglists v1.20261127.113000/go.mod h1:f5b0NKoGPOkIuvn8xGFMrxlolQbw15/gKcvN2AwaDgg=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
