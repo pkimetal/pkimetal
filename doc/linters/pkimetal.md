@@ -105,6 +105,7 @@ Integration | How it assigns severity
 `ctlint` | Translates upstream `info`, `notice`, `warning`, `error`, `bug`, and `fatal` levels; certificate parse failures are `fatal`.
 `dwklint` | Uses `info` for a non-weak key, `notice` or `warning` when coverage is limited, `error` for a weak key, and `fatal` for parse or check failures.
 `ftfy` | Reports invalid text as `error`, proposed text changes as `warning`, and skipped checks as `info`; worker or protocol failures are `fatal`.
+`mtclint` | Maps upstream `Notice`, `Warning`, and `Error` findings to `notice`, `warning`, and `error`.
 `paranoid` | Maps lower-level checks to `warning` and higher-level checks to `error`; unsupported checks are `notice`, while an unchecked signature is `info`.
 `pkilint` | Carries severity values from pkilint's JSON output through to pkimetal; an unknown, missing, or `meta` severity is treated as malformed worker output rather than silently becoming metadata.
 `pwnedkeys` | Uses `info` when a key is not found to be pwned and `error` when it is. API errors default to `bug`; rate limits and timeouts default to `notice`. These defaults are configurable.

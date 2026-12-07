@@ -9,7 +9,7 @@ info:
   license:
     name: GNU General Public License v3.0 or later
     url: https://spdx.org/licenses/GPL-3.0-or-later.html
-  version: 1.0.4
+  version: 1.0.5
 
 security: []
 
@@ -26,7 +26,7 @@ paths:
     post:
       operationId: lintcert
       summary: Lint a Certificate
-      description: Lints a X.509 certificate
+      description: Lints a X.509 certificate, precertificate, or Merkle Tree Certificate
       tags:
         - cert
       requestBody:
@@ -43,6 +43,22 @@ paths:
       operationId: linttbscert
       summary: Lint a to-be-signed Certificate
       description: Creates and lints a X.509 certificate from the specified TBSCertificate
+      tags:
+        - cert
+      requestBody:
+        $ref: '#/components/requestBodies/LintRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/LintingSuccessful'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /linttbscertentry:
+    post:
+      operationId: linttbscertentry
+      summary: Lint a Merkle Tree Certificate TBSCertificateLogEntry
+      description: Lints the specified TBSCertificateLogEntry with MTC-aware linters, and lints a X.509 certificate converted from it with other certificate linters
       tags:
         - cert
       requestBody:
@@ -224,7 +240,7 @@ components:
           $ref: '#/components/schemas/ResponseFormat'
         profile:
           type: string
-          description: The name of a profile, which must be for the type of input (certificate, CRL, or OCSP response) that the endpoint accepts
+          description: The name of a profile, which must be for the type of input (certificate, Merkle Tree Certificate TBSCertificateLogEntry, CRL, or OCSP response) that the endpoint accepts
           default: autodetect
         severity:
           $ref: '#/components/schemas/FindingSeverity'

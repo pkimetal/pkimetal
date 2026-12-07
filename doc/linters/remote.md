@@ -49,7 +49,7 @@ For each artifact, pkimetal sends a `POST` request to the configured `url`, with
 {"b64input": "MIIF...", "profile": "tbr_leaf_tlsserver_ov", "artifact": "certificate"}
 ```
 
-- `b64input`: the Base64-encoded DER of the artifact. Pre-issuance input (e.g. `/linttbscert`) is sent as a signed artifact with a dummy signature.
+- `b64input`: the Base64-encoded DER of the artifact. Pre-issuance input (e.g. `/linttbscert`) is sent as a signed artifact with a dummy signature. For a Merkle Tree Certificate profile (`*_mtc` or `*_tbscertentry`), the `certificate` that the MTC or `TBSCertificateLogEntry` was converted to is sent (see the [REST API documentation](../REST_API.md#merkle-tree-certificates)).
 - `profile`: the name of the profile, as listed by the `/profiles` endpoint. `autodetect` is always resolved to a specific profile first.
 - `artifact`: `certificate`, `crl`, or `ocsp`.
 

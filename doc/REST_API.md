@@ -25,7 +25,7 @@ The response `format` must be one of the following options:
 - json
 - text
 
-Use the [profiles](#get-endpoints) GET endpoint to list the supported values for `profile`. The profile must be for the type of input that the endpoint accepts (e.g., a CRL profile for `/lintcrl` and `/linttbscrl`); otherwise, the response contains a single fatal finding: "Profile not applicable to this endpoint".
+Use the [profiles](#get-endpoints) GET endpoint to list the supported values for `profile`. The profile must be for the type of input that the endpoint accepts (e.g., a `_tbscertentry` profile for `/linttbscertentry`, or a CRL profile for `/lintcrl` and `/linttbscrl`); otherwise, the response contains a single fatal finding: "Profile not applicable to this endpoint".
 
 The minimum `severity` must be one of the following options:
 
@@ -46,14 +46,37 @@ If the request is not completed within the server's request timeout (`server.req
 
 ## POST endpoints
 
-Endpoint | Description | Alternative name for b64input
+Endpoint | Description | Alternative name for b64input | PEM label
+--- | --- | --- | ---
+/lintcert | Lint a signed Certificate, Precertificate, or Merkle Tree Certificate | b64cert | `CERTIFICATE`
+/linttbscert | Lint a to-be-signed Certificate or Precertificate | b64tbscert | `TBS CERTIFICATE` (or `CERTIFICATE`)
+/linttbscertentry | Lint a Merkle Tree Certificate TBSCertificateLogEntry | b64tbscertentry | `TBS CERTIFICATE LOG ENTRY`
+/lintcrl | Lint a signed CRL | b64crl | `X509 CRL`
+/linttbscrl | Lint a to-be-signed CRL | b64tbscrl | `X509 CRL`
+/lintocsp | Lint a signed OCSP Response | b64ocsp | `OCSP RESPONSE`
+/linttbsocsp | Lint a to-be-signed OCSP Response | b64tbsocsp | `OCSP RESPONSE`
+
+PEM input must use the label listed for the endpoint; input with any other label is rejected as unrecognised.
+
+### Merkle Tree Certificates
+
+Merkle Tree Certificates (MTCs; draft-ietf-plants-merkle-tree-certs) have their own profiles, which are variants of the TLS server leaf certificate profiles (`tbr_leaf_tlsserver_dv`, `tbr_leaf_tlsserver_ov`, `tbr_leaf_tlsserver_iv`, and `tevg_leaf_tlsserver_ev`), in the same way that the `*_precertificate` profiles are:
+
+Profile suffix | Input | Endpoint
 --- | --- | ---
-/lintcert | Lint a signed Certificate or Precertificate | b64cert
-/linttbscert | Lint a to-be-signed Certificate or Precertificate | b64tbscert
-/lintcrl | Lint a signed CRL | b64crl
-/linttbscrl | Lint a to-be-signed CRL | b64tbscrl
-/lintocsp | Lint a signed OCSP Response | b64ocsp
-/linttbsocsp | Lint a to-be-signed OCSP Response | b64tbsocsp
+`_mtc` | A standalone or landmark-relative Merkle Tree Certificate | `/lintcert`
+`_tbscertentry` | A `TBSCertificateLogEntry` | `/linttbscertentry`
+
+When the profile is autodetected, `/lintcert` selects the `_mtc` variant of the detected profile if the certificate's signature algorithm is `id-alg-mtcProof`, and `/linttbscertentry` always selects the `_tbscertentry` variant. MTC profiles are not applicable to `/linttbscert`.
+
+`/linttbscertentry` accepts a DER-encoded `TBSCertificateLogEntry`, in Base64 or PEM form, or as raw DER with `Content-Type: application/octet-stream`. The input must include the outer SEQUENCE tag and length; the `tbs_cert_entry_data` of an `MTCLogEntry` contains only the contents octets, so add the SEQUENCE header first.
+
+For an MTC profile, each linter handles the input in one of three ways:
+
+- MTC-aware linters (currently [mtclint](linters/mtclint.md)) lint the original MTC or `TBSCertificateLogEntry`. Linters that only check the subject public key (badkeys, dwklint, paranoid, pwnedkeys, and rocacheck) also lint the original MTC, so that they check its real subject public key; they are not applicable to `_tbscertentry` profiles, because an entry contains only a hash of the subject public key. ctlint is not applicable to MTC profiles, because MTCs do not use Certificate Transparency.
+- All other linters, including [remote linters](linters/remote.md), lint a certificate converted from the input by [tbsconv](https://github.com/mtc-kit/tbsconv). The converted certificate keeps the input's version, validity, subject, unique IDs and extensions. Its serial number, signature algorithm, issuer and signature are dummy values, so that these linters do not report the ways in which MTCs differ from other TLS server certificates. For an `_mtc` profile, the certificate's subject public key is kept, unless it is an ML-DSA key (which these linters do not support). For a `_tbscertentry` profile, or an ML-DSA key, the subject public key is a dummy: an RSA key if the subject public key algorithm is `rsaEncryption` or `id-RSASSA-PSS`, and a P-256 key otherwise, so that key usage checks match the key type. Findings about the dummy fields do not describe the input.
+
+An `_mtc` profile can only be used for a certificate whose signature algorithm is `id-alg-mtcProof`; otherwise, the response contains a single fatal finding: "Unable to convert Merkle Tree Certificate".
 
 ## GET endpoints
 

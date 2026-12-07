@@ -30,6 +30,9 @@ type RequestInfo struct {
 	b64Input     []byte // PEM or base64-encoded string.
 	decodedInput []byte
 	cert         *x509.Certificate
+	// The original Merkle Tree Certificate or TBSCertificateLogEntry, if any; the fields above then hold the certificate that it was converted to.
+	mtcInput []byte
+	mtcCert  *x509.Certificate
 }
 
 type LintResult struct {
@@ -80,12 +83,14 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 			errorMessage = "Empty request body"
 		} else if err = ri.GetInput(fhctx); err != nil {
 			errorMessage = "Unrecognised input"
-		} else if n := findOversizedInteger(ri.decodedInput, config.Config.Linter.MaxIntegerBits); n > 0 {
+		} else if n := max(findOversizedInteger(ri.decodedInput, config.Config.Linter.MaxIntegerBits), findOversizedInteger(ri.mtcInput, config.Config.Linter.MaxIntegerBits)); n > 0 {
 			errorMessage = fmt.Sprintf("Input contains a %d-bit INTEGER, which exceeds the %d-bit limit", n, config.Config.Linter.MaxIntegerBits)
 		} else if !ri.GetProfile(paramS(fhctx, "profile")) {
 			errorMessage = "Unrecognised profile"
 		} else if !ri.ProfileMatchesEndpoint() {
 			errorMessage = "Profile not applicable to this endpoint"
+		} else if err = ri.convertMTCCertificate(); err != nil {
+			errorMessage = "Unable to convert Merkle Tree Certificate"
 		} else if ri.minimumSeverity, ok = linter.Severity[paramS(fhctx, "severity")]; !ok {
 			errorMessage = "Unrecognised severity"
 		} else {
@@ -100,12 +105,24 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 				RespChannel:  make(chan linter.LintingResult),
 			}
 
+			// Linters that natively support MTCs are sent the original MTC or TBSCertificateLogEntry, instead of the certificate that it was converted to.
+			lreqNativeMTC := lreq
+			if ri.mtcInput != nil {
+				lreqNativeMTC.B64Input = ri.mtcB64Input()
+				lreqNativeMTC.DecodedInput = ri.mtcInput
+				lreqNativeMTC.Cert = ri.mtcCert
+			}
+
 			// Send the linting request to (one of) each linter's backend(s), for each linter that is both available and applicable.
 			var lresp []linter.LintingResult
 			nlresp := 0
 			for _, l := range linter.Linters {
 				if isApplicable := !slices.Contains(l.Unsupported, lreq.ProfileId); isApplicable && (l.NumInstances > 0) {
-					l.ReqChannel <- lreq
+					if l.NativeMTC {
+						l.ReqChannel <- lreqNativeMTC
+					} else {
+						l.ReqChannel <- lreq
+					}
 					nlresp++
 				} else {
 					lresp = append(lresp, linter.LintingResult{

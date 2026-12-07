@@ -20,7 +20,7 @@ linter:
     numProcesses: 1
     pythonDir: autodetect
     enableCACertificates: true     # Root, subordinate, and cross-certificate profiles.
-    enableLeafCertificates: false  # All other certificate and precertificate profiles.
+    enableLeafCertificates: false  # All other certificate, precertificate, and Merkle Tree Certificate profiles (but not `*_tbscertentry` profiles).
     enableCRLs: false
     enableOCSPResponses: false
 ```

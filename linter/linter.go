@@ -42,6 +42,7 @@ type Linter struct {
 	Version               string
 	Url                   string
 	Unsupported           []ProfileId
+	NativeMTC             bool // If true, the linter is sent the original Merkle Tree Certificate or TBSCertificateLogEntry; otherwise it is sent the certificate that tbsconv converts it to.
 	NumInstances          int
 	ReqChannel            chan LintingRequest
 	ReadySignal           string // If set, an external backend emits this line once it has finished initialising.

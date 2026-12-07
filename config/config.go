@@ -82,6 +82,9 @@ type config struct {
 			NumProcesses int    `mapstructure:"numProcesses"`
 			PythonDir    string `mapstructure:"pythonDir"`
 		}
+		Mtclint struct {
+			NumGoroutines int `mapstructure:"numGoroutines"`
+		}
 		Paranoid struct {
 			NumProcesses           int    `mapstructure:"numProcesses"`
 			PythonDir              string `mapstructure:"pythonDir"`
@@ -243,6 +246,7 @@ func initViper() error {
 	viper.SetDefault("linter.dwklint.blocklistDBPath", "")
 	viper.SetDefault("linter.ftfy.numProcesses", 1)
 	viper.SetDefault("linter.ftfy.pythonDir", "autodetect")
+	viper.SetDefault("linter.mtclint.numGoroutines", 1)
 	viper.SetDefault("linter.paranoid.numProcesses", 1)
 	viper.SetDefault("linter.paranoid.pythonDir", "autodetect")
 	viper.SetDefault("linter.paranoid.enableCACertificates", true)

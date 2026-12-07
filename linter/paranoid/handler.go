@@ -38,6 +38,7 @@ func init() {
 			config.Config.Linter.Paranoid.EnableCRLs,
 			config.Config.Linter.Paranoid.EnableOCSPResponses,
 		),
+		NativeMTC:    true,
 		NumInstances: config.Config.Linter.Paranoid.NumProcesses,
 		ReadySignal:  linter.PKIMETAL_READY,
 		Interface:    func() linter.LinterInterface { return &Paranoid{} },
@@ -57,6 +58,8 @@ func unsupportedProfiles(enableCA, enableLeaf, enableCRL, enableOCSPResponse boo
 			enabled = enableCRL
 		case slices.Contains(linter.OcspResponseProfileIDs, id):
 			enabled = enableOCSPResponse
+		case slices.Contains(linter.MtcTBSCertEntryProfileIDs, id):
+			enabled = false // An MTC TBSCertificateLogEntry contains only a hash of the subject public key.
 		default:
 			enabled = enableLeaf
 		}

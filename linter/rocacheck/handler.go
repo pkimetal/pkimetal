@@ -3,6 +3,7 @@ package rocacheck
 import (
 	"context"
 	"crypto/rsa"
+	"slices"
 
 	"github.com/pkimetal/pkimetal/config"
 	"github.com/pkimetal/pkimetal/linter"
@@ -18,7 +19,8 @@ func init() {
 		Name:         "rocacheck",
 		Version:      linter.GetPackageVersion("github.com/titanous/rocacheck"),
 		Url:          "https://github.com/titanous/rocacheck",
-		Unsupported:  linter.NonCertificateProfileIDs,
+		Unsupported:  slices.Concat(linter.NonCertificateProfileIDs, linter.MtcTBSCertEntryProfileIDs), // An MTC TBSCertificateLogEntry contains only a hash of the subject public key.
+		NativeMTC:    true,
 		NumInstances: config.Config.Linter.Rocacheck.NumGoroutines,
 		Interface:    func() linter.LinterInterface { return &Rocacheck{} },
 	}).Register()

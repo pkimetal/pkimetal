@@ -22,6 +22,7 @@ import (
 	// Internal:
 	_ "github.com/pkimetal/pkimetal/linter/ctlint"
 	_ "github.com/pkimetal/pkimetal/linter/dwklint"
+	_ "github.com/pkimetal/pkimetal/linter/mtclint"
 	_ "github.com/pkimetal/pkimetal/linter/pwnedkeys"
 	_ "github.com/pkimetal/pkimetal/linter/rocacheck"
 	_ "github.com/pkimetal/pkimetal/linter/section7"

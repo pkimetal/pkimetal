@@ -46,10 +46,16 @@ const (
 	TBR_SUBORDINATE_PRECERTSIGNING
 	TBR_LEAF_TLSSERVER_DV
 	TBR_LEAF_TLSSERVER_DV_PRECERTIFICATE
+	TBR_LEAF_TLSSERVER_DV_MTC
+	TBR_LEAF_TLSSERVER_DV_TBSCERTENTRY
 	TBR_LEAF_TLSSERVER_OV
 	TBR_LEAF_TLSSERVER_OV_PRECERTIFICATE
+	TBR_LEAF_TLSSERVER_OV_MTC
+	TBR_LEAF_TLSSERVER_OV_TBSCERTENTRY
 	TBR_LEAF_TLSSERVER_IV
 	TBR_LEAF_TLSSERVER_IV_PRECERTIFICATE
+	TBR_LEAF_TLSSERVER_IV_MTC
+	TBR_LEAF_TLSSERVER_IV_TBSCERTENTRY
 	TBR_LEAF_OCSPSIGNING
 	TBR_CRL
 	TBR_ARL
@@ -61,6 +67,8 @@ const (
 	TEVG_SUBORDINATE_TLSSERVER_EXTERNAL_CONSTRAINED
 	TEVG_LEAF_TLSSERVER_EV
 	TEVG_LEAF_TLSSERVER_EV_PRECERTIFICATE
+	TEVG_LEAF_TLSSERVER_EV_MTC
+	TEVG_LEAF_TLSSERVER_EV_TBSCERTENTRY
 	// CABForum S/MIME Baseline Requirements.
 	SBR_ROOT_SMIME
 	SBR_SUBORDINATE_SMIME
@@ -164,10 +172,16 @@ var (
 		TBR_SUBORDINATE_PRECERTSIGNING:                   {Name: "tbr_subordinate_precertsigning", Source: "TLS BRs", Description: "Precertificate Signing Subordinate CA Certificate"},
 		TBR_LEAF_TLSSERVER_DV:                            {Name: "tbr_leaf_tlsserver_dv", Source: "TLS BRs", Description: "TLS Server Certificate: Domain Validated"},
 		TBR_LEAF_TLSSERVER_DV_PRECERTIFICATE:             {Name: "tbr_leaf_tlsserver_dv_precertificate", Source: "TLS BRs", Description: "TLS Server Precertificate: Domain Validated"},
+		TBR_LEAF_TLSSERVER_DV_MTC:                        {Name: "tbr_leaf_tlsserver_dv_mtc", Source: "TLS BRs", Description: "TLS Server Merkle Tree Certificate: Domain Validated"},
+		TBR_LEAF_TLSSERVER_DV_TBSCERTENTRY:               {Name: "tbr_leaf_tlsserver_dv_tbscertentry", Source: "TLS BRs", Description: "TLS Server MTC TBSCertificateLogEntry: Domain Validated"},
 		TBR_LEAF_TLSSERVER_OV:                            {Name: "tbr_leaf_tlsserver_ov", Source: "TLS BRs", Description: "TLS Server Certificate: Organization Validated"},
 		TBR_LEAF_TLSSERVER_OV_PRECERTIFICATE:             {Name: "tbr_leaf_tlsserver_ov_precertificate", Source: "TLS BRs", Description: "TLS Server Precertificate: Organization Validated"},
+		TBR_LEAF_TLSSERVER_OV_MTC:                        {Name: "tbr_leaf_tlsserver_ov_mtc", Source: "TLS BRs", Description: "TLS Server Merkle Tree Certificate: Organization Validated"},
+		TBR_LEAF_TLSSERVER_OV_TBSCERTENTRY:               {Name: "tbr_leaf_tlsserver_ov_tbscertentry", Source: "TLS BRs", Description: "TLS Server MTC TBSCertificateLogEntry: Organization Validated"},
 		TBR_LEAF_TLSSERVER_IV:                            {Name: "tbr_leaf_tlsserver_iv", Source: "TLS BRs", Description: "TLS Server Certificate: Individual Validated"},
 		TBR_LEAF_TLSSERVER_IV_PRECERTIFICATE:             {Name: "tbr_leaf_tlsserver_iv_precertificate", Source: "TLS BRs", Description: "TLS Server Precertificate: Individual Validated"},
+		TBR_LEAF_TLSSERVER_IV_MTC:                        {Name: "tbr_leaf_tlsserver_iv_mtc", Source: "TLS BRs", Description: "TLS Server Merkle Tree Certificate: Individual Validated"},
+		TBR_LEAF_TLSSERVER_IV_TBSCERTENTRY:               {Name: "tbr_leaf_tlsserver_iv_tbscertentry", Source: "TLS BRs", Description: "TLS Server MTC TBSCertificateLogEntry: Individual Validated"},
 		TBR_LEAF_OCSPSIGNING:                             {Name: "tbr_leaf_ocspsigning", Source: "TLS BRs", Description: "OCSP Signing Certificate"},
 		TBR_CRL:                                          {Name: "tbr_crl", Source: "TLS BRs", Description: "Certificate Revocation List"},
 		TBR_ARL:                                          {Name: "tbr_arl", Source: "TLS BRs", Description: "Authority Revocation List"},
@@ -179,6 +193,8 @@ var (
 		TEVG_SUBORDINATE_TLSSERVER_EXTERNAL_CONSTRAINED:   {Name: "tevg_subordinate_tlsserver_external_constrained", Source: "TLS EVGs", Description: "Constrained External EV TLS Server Subordinate CA Certificate"},
 		TEVG_LEAF_TLSSERVER_EV:                            {Name: "tevg_leaf_tlsserver_ev", Source: "TLS EVGs", Description: "TLS Server Certificate: Extended Validation"},
 		TEVG_LEAF_TLSSERVER_EV_PRECERTIFICATE:             {Name: "tevg_leaf_tlsserver_ev_precertificate", Source: "TLS EVGs", Description: "TLS Server Precertificate: Extended Validation"},
+		TEVG_LEAF_TLSSERVER_EV_MTC:                        {Name: "tevg_leaf_tlsserver_ev_mtc", Source: "TLS EVGs", Description: "TLS Server Merkle Tree Certificate: Extended Validation"},
+		TEVG_LEAF_TLSSERVER_EV_TBSCERTENTRY:               {Name: "tevg_leaf_tlsserver_ev_tbscertentry", Source: "TLS EVGs", Description: "TLS Server MTC TBSCertificateLogEntry: Extended Validation"},
 		// CABForum S/MIME Baseline Requirements.
 		SBR_ROOT_SMIME:                 {Name: "sbr_root_smime", Source: "S/MIME BRs", Description: "S/MIME Root CA Certificate"},
 		SBR_SUBORDINATE_SMIME:          {Name: "sbr_subordinate_smime", Source: "S/MIME BRs", Description: "S/MIME Subordinate CA Certificate"},
@@ -258,7 +274,22 @@ var (
 	MarkCertificateProfileIDs                                                        []ProfileId
 	EtsiCertificateProfileIDs, EtsiNonBrowserCertificateProfileIDs                   []ProfileId
 	PrecertificateProfileIDs                                                         []ProfileId
+	MtcCertificateProfileIDs, MtcTBSCertEntryProfileIDs                              []ProfileId
+	MtcProfileIDs, NonMtcProfileIDs                                                  []ProfileId
+
+	// MtcVariants maps each base profile that has Merkle Tree Certificate (MTC) variants to those variants.
+	MtcVariants = map[ProfileId]MtcVariant{
+		TBR_LEAF_TLSSERVER_DV:  {Certificate: TBR_LEAF_TLSSERVER_DV_MTC, TBSCertEntry: TBR_LEAF_TLSSERVER_DV_TBSCERTENTRY},
+		TBR_LEAF_TLSSERVER_OV:  {Certificate: TBR_LEAF_TLSSERVER_OV_MTC, TBSCertEntry: TBR_LEAF_TLSSERVER_OV_TBSCERTENTRY},
+		TBR_LEAF_TLSSERVER_IV:  {Certificate: TBR_LEAF_TLSSERVER_IV_MTC, TBSCertEntry: TBR_LEAF_TLSSERVER_IV_TBSCERTENTRY},
+		TEVG_LEAF_TLSSERVER_EV: {Certificate: TEVG_LEAF_TLSSERVER_EV_MTC, TBSCertEntry: TEVG_LEAF_TLSSERVER_EV_TBSCERTENTRY},
+	}
 )
+
+// MtcVariant identifies the MTC variants of a base profile: a Merkle Tree Certificate (standalone or landmark-relative), and a TBSCertificateLogEntry.
+type MtcVariant struct {
+	Certificate, TBSCertEntry ProfileId
+}
 
 func init() {
 	// First pass.  Populate lists that don't intersect with other lists.
@@ -299,6 +330,16 @@ func init() {
 
 		if strings.HasSuffix(v.Name, "_precertificate") {
 			PrecertificateProfileIDs = append(PrecertificateProfileIDs, k)
+		}
+
+		if strings.HasSuffix(v.Name, "_mtc") {
+			MtcCertificateProfileIDs = append(MtcCertificateProfileIDs, k)
+			MtcProfileIDs = append(MtcProfileIDs, k)
+		} else if strings.HasSuffix(v.Name, "_tbscertentry") {
+			MtcTBSCertEntryProfileIDs = append(MtcTBSCertEntryProfileIDs, k)
+			MtcProfileIDs = append(MtcProfileIDs, k)
+		} else if k != AUTODETECT {
+			NonMtcProfileIDs = append(NonMtcProfileIDs, k)
 		}
 	}
 

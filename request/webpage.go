@@ -2,7 +2,6 @@ package request
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -126,6 +125,7 @@ func FrontPage(fhctx *fasthttp.RequestCtx) {
         <UL>
           <LI><A href="/` + ENDPOINTSTRING_LINTCERT + `">` + ENDPOINTSTRING_LINTCERT + `</A> - Lint a Certificate</LI>
           <LI><A href="/` + ENDPOINTSTRING_LINTTBSCERT + `">` + ENDPOINTSTRING_LINTTBSCERT + `</A> - Lint a to-be-signed Certificate</LI>
+          <LI><A href="/` + ENDPOINTSTRING_LINTTBSCERTENTRY + `">` + ENDPOINTSTRING_LINTTBSCERTENTRY + `</A> - Lint a Merkle Tree Certificate TBSCertificateLogEntry</LI>
           <LI><A href="/` + ENDPOINTSTRING_LINTCRL + `">` + ENDPOINTSTRING_LINTCRL + `</A> - Lint a CRL</LI>
           <LI><A href="/` + ENDPOINTSTRING_LINTTBSCRL + `">` + ENDPOINTSTRING_LINTTBSCRL + `</A> - Lint a to-be-signed CRL</LI>
           <LI><A href="/` + ENDPOINTSTRING_LINTOCSP + `">` + ENDPOINTSTRING_LINTOCSP + `</A> - Lint an OCSP Response</LI>
@@ -204,6 +204,8 @@ func APIWebpage(fhctx *fasthttp.RequestCtx, endpoint string) {
 		inputType = `Certificate/Precertificate`
 	case ENDPOINTSTRING_LINTTBSCERT:
 		inputType = `To-be-signed Certificate/Precertificate`
+	case ENDPOINTSTRING_LINTTBSCERTENTRY:
+		inputType = `Merkle Tree Certificate TBSCertificateLogEntry`
 	case ENDPOINTSTRING_LINTCRL:
 		inputType = `Certificate Revocation List`
 	case ENDPOINTSTRING_LINTTBSCRL:
@@ -245,22 +247,7 @@ func APIWebpage(fhctx *fasthttp.RequestCtx, endpoint string) {
         <TD><B>Profile:</B>
           <BR><SELECT name="profile" size="17">`)
 	for id, profile := range linter.AllProfilesOrdered {
-		isShown := false
-		switch endpoint {
-		case ENDPOINTSTRING_LINTCERT, ENDPOINTSTRING_LINTTBSCERT:
-			if !slices.Contains(linter.NonCertificateProfileIDs, linter.ProfileId(id)) {
-				isShown = true
-			}
-		case ENDPOINTSTRING_LINTCRL, ENDPOINTSTRING_LINTTBSCRL:
-			if linter.ProfileId(id) == linter.AUTODETECT || slices.Contains(linter.CrlProfileIDs, linter.ProfileId(id)) {
-				isShown = true
-			}
-		case ENDPOINTSTRING_LINTOCSP, ENDPOINTSTRING_LINTTBSOCSP:
-			if linter.ProfileId(id) == linter.AUTODETECT || slices.Contains(linter.OcspResponseProfileIDs, linter.ProfileId(id)) {
-				isShown = true
-			}
-		}
-		if isShown {
+		if linter.ProfileId(id) == linter.AUTODETECT || endpointAcceptsProfile(postEndpoint[endpoint], linter.ProfileId(id)) {
 			response.WriteString(`
             <OPTION value="` + profile.Name + `"`)
 			if linter.ProfileId(id) == linter.AUTODETECT {

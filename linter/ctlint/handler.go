@@ -43,7 +43,7 @@ func init() {
 		Name:         "ctlint",
 		Version:      linter.GetPackageVersion("github.com/crtsh/ctlint"),
 		Url:          "https://github.com/crtsh/ctlint",
-		Unsupported:  linter.NonCertificateProfileIDs,
+		Unsupported:  slices.Concat(linter.NonCertificateProfileIDs, linter.MtcProfileIDs), // MTCs do not use Certificate Transparency.
 		NumInstances: config.Config.Linter.Ctlint.NumGoroutines,
 		Interface:    func() linter.LinterInterface { return &Ctlint{} },
 	}).Register()
