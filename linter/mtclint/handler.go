@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/pkimetal/pkimetal/config"
 	"github.com/pkimetal/pkimetal/linter"
@@ -37,15 +38,42 @@ func (l *Mtclint) HandleRequest(ctx context.Context, lin *linter.LinterInstance,
 	if slices.Contains(linter.MtcTBSCertEntryProfileIDs, lreq.ProfileId) {
 		return convertFindings(mtclint.LintTBSCertificateLogEntry(lreq.DecodedInput, nil))
 	}
-	// TODO: Call mtclint's autodetecting entry point, once available, so that landmark-relative certificates are linted with LintLandmarkRelative.
-	return convertFindings(mtclint.LintStandalone(lreq.DecodedInput, nil))
+	return lintCertificate(lreq.DecodedInput)
+}
+
+// lintCertificate lints a Merkle Tree Certificate, according to whether it is standalone or landmark-relative.
+func lintCertificate(der []byte) []linter.LintingResult {
+	certType, err := mtclint.DetectCertificateType(der, nil)
+	if err != nil {
+		return []linter.LintingResult{{Severity: linter.SEVERITY_ERROR, Finding: "Unable to parse Merkle Tree Certificate: " + err.Error()}}
+	}
+
+	switch certType {
+	case mtclint.Standalone:
+		return convertFindings(mtclint.LintStandalone(der, nil))
+	case mtclint.LandmarkRelative:
+		return convertFindings(mtclint.LintLandmarkRelative(der, nil))
+	default:
+		// Lint as both types, omitting the duplicate findings from the checks that are common to both.
+		findings := mtclint.LintStandalone(der, nil)
+		for _, f := range mtclint.LintLandmarkRelative(der, nil) {
+			if !slices.Contains(findings, f) {
+				findings = append(findings, f)
+			}
+		}
+		return append([]linter.LintingResult{{
+			Severity: linter.SEVERITY_NOTICE,
+			Finding:  "Unable to determine whether the Merkle Tree Certificate is standalone or landmark-relative, so it was linted as both",
+		}}, convertFindings(findings)...)
+	}
 }
 
 func convertFindings(findings []mtclint.Finding) []linter.LintingResult {
 	lresults := make([]linter.LintingResult, 0, len(findings))
 	for _, f := range findings {
-		lres := linter.LintingResult{
-			Finding: fmt.Sprintf("%s [%s, %s]", f.Message, f.Source, f.Section),
+		lres := linter.LintingResult{Finding: f.Message}
+		if ref := strings.Trim(string(f.Source)+", "+f.Section, ", "); ref != "" {
+			lres.Finding += " [" + ref + "]"
 		}
 		switch f.Severity {
 		case mtclint.Info:
