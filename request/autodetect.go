@@ -214,11 +214,16 @@ func (ri *RequestInfo) GetProfile(profileName string) bool {
 				ri.profileId = ri.detectLeafCertificateProfile()
 			}
 
-			// Select the MTC variant of the detected profile, if applicable.
-			if v, ok := linter.MtcVariants[ri.profileId]; ok {
+			// Select the MTC variant of the detected profile, if the input is an MTC.  MTCs are only usable under the CQRP, which requires a TLS BR policy OID, so if the detected profile has no MTC variant, fall back to DV (the policy that the CQRP says MTCs SHOULD assert) so that the linters report the noncompliance.
+			isMTC := ri.endpoint == ENDPOINT_LINTTBSCERTENTRY || (ri.endpoint == ENDPOINT_LINTCERT && ri.cert.SignatureAlgorithmOID.Equal(oidAlgorithm_mtcProof))
+			if isMTC {
+				v, ok := linter.MtcVariants[ri.profileId]
+				if !ok {
+					v = linter.MtcVariants[linter.TBR_LEAF_TLSSERVER_DV]
+				}
 				if ri.endpoint == ENDPOINT_LINTTBSCERTENTRY {
 					ri.profileId = v.TBSCertEntry
-				} else if ri.endpoint == ENDPOINT_LINTCERT && ri.cert.SignatureAlgorithmOID.Equal(oidAlgorithm_mtcProof) {
+				} else {
 					ri.profileId = v.Certificate
 				}
 			}

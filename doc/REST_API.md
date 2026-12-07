@@ -67,7 +67,7 @@ Profile suffix | Input | Endpoint
 `_mtc` | A standalone or landmark-relative Merkle Tree Certificate | `/lintcert`
 `_tbscertentry` | A `TBSCertificateLogEntry` | `/linttbscertentry`
 
-When the profile is autodetected, `/lintcert` selects the `_mtc` variant of the detected profile if the certificate's signature algorithm is `id-alg-mtcProof`, and `/linttbscertentry` always selects the `_tbscertentry` variant. MTC profiles are not applicable to `/linttbscert`.
+When the profile is autodetected, `/lintcert` selects the `_mtc` variant of the detected profile if the certificate's signature algorithm is `id-alg-mtcProof`, and `/linttbscertentry` always selects the `_tbscertentry` variant. MTCs are only usable under the Chrome Quantum-resistant Root Program policy, which requires a TLS Baseline Requirements policy OID; so if an MTC or `TBSCertificateLogEntry` does not match one of those base profiles, the `tbr_leaf_tlsserver_dv` variant is selected, so that the linters report the noncompliance. MTC profiles are not applicable to `/linttbscert`.
 
 `/linttbscertentry` accepts a DER-encoded `TBSCertificateLogEntry`, in Base64 or PEM form, or as raw DER with `Content-Type: application/octet-stream`. The input must include the outer SEQUENCE tag and length; the `tbs_cert_entry_data` of an `MTCLogEntry` contains only the contents octets, so add the SEQUENCE header first.
 

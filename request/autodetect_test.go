@@ -242,3 +242,40 @@ func TestMTCCertificate_AutodetectAndConvert(t *testing.T) {
 		t.Errorf("expected no conversion, got err=%v", err)
 	}
 }
+
+func TestMTC_AutodetectFallsBackToDV(t *testing.T) {
+	// docsigning.crt has no TLS BR policy OID, so its base profile has no MTC variants.
+	der := testcaseDER(t, "docsigning.crt")
+	cert, err := x509.ParseCertificate(der)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mtc := makeMTC(t, der)
+	mtcCert, err := x509.ParseCertificate(mtc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ri := RequestInfo{endpoint: ENDPOINT_LINTCERT, decodedInput: mtc, cert: mtcCert}
+	if !ri.GetProfile("") || linter.AllProfiles[ri.profileId].Name != "tbr_leaf_tlsserver_dv_mtc" {
+		t.Errorf("/lintcert: got profile %q, want tbr_leaf_tlsserver_dv_mtc", linter.AllProfiles[ri.profileId].Name)
+	}
+
+	entry, err := tbsconv.ToTBSCertificateLogEntry(cert.RawTBSCertificate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ri = RequestInfo{endpoint: ENDPOINT_LINTTBSCERTENTRY}
+	if err = ri.GetInput(newPostCtx("application/octet-stream", entry)); err != nil {
+		t.Fatal(err)
+	}
+	if !ri.GetProfile("") || linter.AllProfiles[ri.profileId].Name != "tbr_leaf_tlsserver_dv_tbscertentry" || !ri.ProfileMatchesEndpoint() {
+		t.Errorf("/linttbscertentry: got profile %q, want tbr_leaf_tlsserver_dv_tbscertentry", linter.AllProfiles[ri.profileId].Name)
+	}
+
+	// A classic certificate is unaffected.
+	ri = RequestInfo{endpoint: ENDPOINT_LINTCERT, decodedInput: der, cert: cert}
+	if !ri.GetProfile("") || linter.AllProfiles[ri.profileId].Name != "rfc5280_leaf_documentsigning" {
+		t.Errorf("classic: got profile %q, want rfc5280_leaf_documentsigning", linter.AllProfiles[ri.profileId].Name)
+	}
+}
