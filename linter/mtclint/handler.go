@@ -48,6 +48,8 @@ func convertFindings(findings []mtclint.Finding) []linter.LintingResult {
 			Finding: fmt.Sprintf("%s [%s, %s]", f.Message, f.Source, f.Section),
 		}
 		switch f.Severity {
+		case mtclint.Info:
+			lres.Severity = linter.SEVERITY_INFO
 		case mtclint.Notice:
 			lres.Severity = linter.SEVERITY_NOTICE
 		case mtclint.Warning:

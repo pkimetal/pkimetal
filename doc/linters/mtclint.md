@@ -4,7 +4,7 @@ The [mtclint](https://github.com/mtc-kit/mtclint) integration lints Merkle Tree 
 
 For `*_tbscertentry` profiles, the `TBSCertificateLogEntry` is linted. For `*_mtc` profiles, the certificate is currently always linted as a standalone certificate; landmark-relative certificates will be supported once mtclint can detect which form a certificate takes.
 
-mtclint's checks are currently placeholders, so it does not yet report any findings.
+Many of mtclint's checks are still placeholders.
 
 ## Installation
 
@@ -24,6 +24,6 @@ The corresponding environment variable is `PKIMETAL_LINTER_MTCLINT_NUMGOROUTINES
 
 ## Findings
 
-mtclint's `Notice`, `Warning`, and `Error` findings are reported as `notice`, `warning`, and `error`. Each finding's description ends with the source document and section of the requirement, in square brackets.
+mtclint's `Info`, `Notice`, `Warning`, and `Error` findings are reported as `info`, `notice`, `warning`, and `error`. Informational findings describe the input (e.g., which form of Merkle Tree Certificate was detected) rather than a problem with it. Each finding's description ends with the source document and section of the requirement, in square brackets.
 
 See [shared linter integration settings](pkimetal.md) for request queueing, stuck-instance detection, and pkimetal's own findings.
