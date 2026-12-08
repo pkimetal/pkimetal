@@ -39,9 +39,9 @@ LC_ALL=C sort -s -k1,1 -k2,2V -o go.sum go.sum
 # Track the Go toolchain version used to run this update in the go directive.
 go mod edit -go=$(go env GOVERSION | sed 's/^go//')
 
-# Keep the Dockerfile's golang builder image in step with the go directive.
+# Coordinate the Dockerfile's Go version, Alpine versions, and image digests.
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)
-"$SCRIPT_DIR/update_go_base_image.sh"
+"$SCRIPT_DIR/update_go_base_image.sh" || exit $?
 
 # Upgrade the non-Go dependencies to their latest versions.  Without an explicit
 # version, "go get" never downgrades; and if a newer version cannot be fetched or
