@@ -17,11 +17,12 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
-  - package-ecosystem: "docker" # Keeps the digest-pinned base images in the Dockerfile up to date.
+  - package-ecosystem: "docker"
     directory: "/"
     schedule:
       interval: "daily"
     ignore:
-      # The golang builder image is pinned to the go directive by the dependency
-      # update scripts (update_go_base_image.sh), so leave it to them.
+      # update_go_base_image.sh owns both pins (including digest refreshes).
+      # It keeps Go in step with the go directive and Alpine identical in both stages.
       - dependency-name: "*golang*"
+      - dependency-name: "alpine"
