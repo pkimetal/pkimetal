@@ -33,13 +33,18 @@ func init() {
 
 	// Register pkilint.
 	(&linter.Linter{
-		Name:         "pkilint",
-		Version:      Version,
-		Url:          "https://github.com/digicert/pkilint",
-		Unsupported:  nil,
-		NumInstances: config.Config.Linter.Pkilint.NumProcesses,
-		ReadySignal:  linter.PKIMETAL_READY,
-		Interface:    func() linter.LinterInterface { return &Pkilint{} },
+		Name:              "pkilint",
+		Version:           Version,
+		Url:               "https://github.com/digicert/pkilint",
+		Unsupported:       nil,
+		NativeMTCForms:    0,
+		NoConvertedMTCs:   false,
+		ParsesMLDSAKeys:   false,
+		KeyPolicyAgnostic: false,
+		RequiresRealKey:   false,
+		NumInstances:      config.Config.Linter.Pkilint.NumProcesses,
+		ReadySignal:       linter.PKIMETAL_READY,
+		Interface:         func() linter.LinterInterface { return &Pkilint{} },
 	}).Register()
 }
 

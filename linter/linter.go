@@ -42,6 +42,11 @@ type Linter struct {
 	Version               string
 	Url                   string
 	Unsupported           []ProfileId
+	NativeMTCForms        MTCForm // The MTC input forms that the linter lints as they are; other MTC input forms are converted (by tbsconv) to a certificate.
+	NoConvertedMTCs       bool    // If true, the linter is never sent a certificate converted from an MTC input; it is not applicable if it cannot lint the original.
+	ParsesMLDSAKeys       bool    // The linter can parse ML-DSA subject public keys.
+	KeyPolicyAgnostic     bool    // The linter does not check whether the subject public key algorithm is permitted (e.g., it only checks for key weaknesses).
+	RequiresRealKey       bool    // The linter checks the subject public key itself, so it is not applicable when only a dummy key is available.
 	NumInstances          int
 	ReqChannel            chan LintingRequest
 	ReadySignal           string // If set, an external backend emits this line once it has finished initialising.
@@ -83,6 +88,7 @@ type LintingRequest struct {
 	B64Input       string
 	DecodedInput   []byte
 	Cert           *x509.Certificate
+	MTCForm        MTCForm // The MTC input form that DecodedInput holds, or 0 if it holds a certificate (which may have been converted from an MTC input).
 	ProfileId      ProfileId
 	QueuedAt       time.Time
 	ChecksAdded    []string

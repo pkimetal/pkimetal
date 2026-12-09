@@ -11,21 +11,23 @@ import (
 )
 
 const (
-	INPUTSTRING_B64CERT    = "b64cert"
-	INPUTSTRING_B64TBSCERT = "b64tbscert"
-	INPUTSTRING_B64CRL     = "b64crl"
-	INPUTSTRING_B64TBSCRL  = "b64tbscrl"
-	INPUTSTRING_B64OCSP    = "b64ocsp"
-	INPUTSTRING_B64TBSOCSP = "b64tbsocsp"
+	INPUTSTRING_B64CERT         = "b64cert"
+	INPUTSTRING_B64TBSCERT      = "b64tbscert"
+	INPUTSTRING_B64TBSCERTENTRY = "b64tbscertentry"
+	INPUTSTRING_B64CRL          = "b64crl"
+	INPUTSTRING_B64TBSCRL       = "b64tbscrl"
+	INPUTSTRING_B64OCSP         = "b64ocsp"
+	INPUTSTRING_B64TBSOCSP      = "b64tbsocsp"
 )
 
 var input = map[Endpoint]string{
-	ENDPOINT_LINTCERT:    INPUTSTRING_B64CERT,
-	ENDPOINT_LINTTBSCERT: INPUTSTRING_B64TBSCERT,
-	ENDPOINT_LINTCRL:     INPUTSTRING_B64CRL,
-	ENDPOINT_LINTTBSCRL:  INPUTSTRING_B64TBSCRL,
-	ENDPOINT_LINTOCSP:    INPUTSTRING_B64OCSP,
-	ENDPOINT_LINTTBSOCSP: INPUTSTRING_B64TBSOCSP,
+	ENDPOINT_LINTCERT:         INPUTSTRING_B64CERT,
+	ENDPOINT_LINTTBSCERT:      INPUTSTRING_B64TBSCERT,
+	ENDPOINT_LINTTBSCERTENTRY: INPUTSTRING_B64TBSCERTENTRY,
+	ENDPOINT_LINTCRL:          INPUTSTRING_B64CRL,
+	ENDPOINT_LINTTBSCRL:       INPUTSTRING_B64TBSCRL,
+	ENDPOINT_LINTOCSP:         INPUTSTRING_B64OCSP,
+	ENDPOINT_LINTTBSOCSP:      INPUTSTRING_B64TBSOCSP,
 }
 
 func (ri *RequestInfo) GetInput(fhctx *fasthttp.RequestCtx) error {
@@ -60,7 +62,7 @@ func (ri *RequestInfo) GetInput(fhctx *fasthttp.RequestCtx) error {
 		}
 
 	case "application/octet-stream":
-		if ri.endpoint != ENDPOINT_LINTTBSCERT && ri.endpoint != ENDPOINT_LINTTBSCRL && ri.endpoint != ENDPOINT_LINTTBSOCSP {
+		if ri.endpoint != ENDPOINT_LINTTBSCERT && ri.endpoint != ENDPOINT_LINTTBSCERTENTRY && ri.endpoint != ENDPOINT_LINTTBSCRL && ri.endpoint != ENDPOINT_LINTTBSOCSP {
 			return fmt.Errorf("invalid content type for this endpoint")
 		}
 
@@ -75,7 +77,7 @@ func (ri *RequestInfo) GetInput(fhctx *fasthttp.RequestCtx) error {
 
 	var err error
 	switch ri.endpoint {
-	case ENDPOINT_LINTCERT, ENDPOINT_LINTTBSCERT:
+	case ENDPOINT_LINTCERT, ENDPOINT_LINTTBSCERT, ENDPOINT_LINTTBSCERTENTRY:
 		ri.cert, err = ri.parseCertificateInput()
 	case ENDPOINT_LINTCRL, ENDPOINT_LINTTBSCRL:
 		err = ri.parseCRLInput()

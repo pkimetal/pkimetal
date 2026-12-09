@@ -13,7 +13,10 @@ linter:
       url: http://mylinter:8000/lint  # Required. An http or https URL.
       numGoroutines: 1                # Optional, default 1. The number of concurrent requests; 0 disables the linter.
       timeout: 5s                     # Optional, default 5s (or half of linter.backendTimeout, if less). Must be less than linter.backendTimeout (default 30s).
-      artifacts: [certificate]        # Optional, default [certificate]. Any of: certificate, crl, ocsp.
+      artifacts: [certificate]        # Optional, default [certificate]. Any of: certificate, crl, ocsp, mtc, tbscertentry.
+      parsesMLDSAKeys: false          # Optional, default false. The endpoint can parse ML-DSA subject public keys.
+      keyPolicyAgnostic: false        # Optional, default false. The endpoint does not check whether the subject public key algorithm is permitted.
+      requiresRealKey: false          # Optional, default false. The endpoint checks the subject public key itself, so must not be sent a dummy key.
       errorSeverity: bug              # Optional, default bug. The severity reported when a request fails.
       timeoutSeverity: notice         # Optional, default notice. The severity reported when a request times out.
       version: 1.0.0                  # Optional. Shown in the /linters list.
@@ -31,11 +34,23 @@ pkimetal refuses to start if a remote linter:
 - has a `url` that is not an absolute `http` or `https` URL, or that contains credentials (e.g. `https://user:password@host/`; use `headers` instead);
 - has a `name` that is `pkimetal` (which is reserved), or that is already used by another remote linter or a built-in linter;
 - has an `artifacts` value or a severity that is not one of the listed values;
+- has `requiresRealKey` set with the `tbscertentry` artifact (a `TBSCertificateLogEntry` contains only a hash of the subject public key);
 - has a negative `numGoroutines` or `timeout`, or a `timeout` that is not less than `linter.backendTimeout`;
 - has an invalid header name or value (e.g. a value containing a line break), or a `Host` header (which is taken from `url`);
 - has `tls` set for an `http` URL, has only one of `certFile` and `keyFile` set, or has a TLS file that cannot be loaded.
 
 An endpoint is only sent the artifact types listed in `artifacts`.
+
+### Merkle Tree Certificates and subject public keys
+
+For the Merkle Tree Certificate profiles (`*_mtc` and `*_tbscertentry`; see the [REST API documentation](../REST_API.md#merkle-tree-certificates)):
+
+- With the `certificate` artifact, the endpoint is sent the certificate that the MTC or `TBSCertificateLogEntry` was converted to, as the `certificate` artifact.
+- With the `mtc` artifact, the endpoint is sent the original MTC, as the `mtc` artifact; and with the `tbscertentry` artifact, the original `TBSCertificateLogEntry`, as the `tbscertentry` artifact. If the endpoint also declares `certificate`, it is sent the converted certificate instead of an MTC whose ML-DSA key it cannot parse (see `parsesMLDSAKeys`); otherwise, it is not applicable to such an MTC.
+
+`parsesMLDSAKeys`, `keyPolicyAgnostic` and `requiresRealKey` control whether a converted certificate keeps an MTC's ML-DSA subject public key, or has a dummy key instead, and whether the endpoint is applicable when only a dummy key is available. For example, an endpoint that only checks keys for weaknesses, and can parse ML-DSA keys, should set all three to `true`. The defaults suit an endpoint that cannot parse ML-DSA keys and that does not check the key itself.
+
+The defaults keep the behaviour of remote linters that were configured before these settings and artifact types were added.
 
 The `url`, without its query string, is shown by the `/linters` endpoint and on pkimetal's web page; findings that report a failed request do not include it. Put API keys in `headers` rather than in the URL.
 
@@ -49,9 +64,9 @@ For each artifact, pkimetal sends a `POST` request to the configured `url`, with
 {"b64input": "MIIF...", "profile": "tbr_leaf_tlsserver_ov", "artifact": "certificate"}
 ```
 
-- `b64input`: the Base64-encoded DER of the artifact. Pre-issuance input (e.g. `/linttbscert`) is sent as a signed artifact with a dummy signature.
+- `b64input`: the Base64-encoded DER of the artifact. Pre-issuance input (e.g. `/linttbscert`) is sent as a signed artifact with a dummy signature. For a Merkle Tree Certificate profile (`*_mtc` or `*_tbscertentry`), either the original MTC or `TBSCertificateLogEntry`, or the `certificate` that it was converted to, is sent (see [above](#merkle-tree-certificates-and-subject-public-keys)).
 - `profile`: the name of the profile, as listed by the `/profiles` endpoint. `autodetect` is always resolved to a specific profile first.
-- `artifact`: `certificate`, `crl`, or `ocsp`.
+- `artifact`: `certificate`, `crl`, `ocsp`, `mtc`, or `tbscertentry`.
 
 `b64input` and `profile` have the same names and meanings as the parameters of pkimetal's own lint endpoints.
 

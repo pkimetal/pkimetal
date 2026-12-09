@@ -15,12 +15,17 @@ type Rocacheck struct{}
 func init() {
 	// Register rocacheck.
 	(&linter.Linter{
-		Name:         "rocacheck",
-		Version:      linter.GetPackageVersion("github.com/titanous/rocacheck"),
-		Url:          "https://github.com/titanous/rocacheck",
-		Unsupported:  linter.NonCertificateProfileIDs,
-		NumInstances: config.Config.Linter.Rocacheck.NumGoroutines,
-		Interface:    func() linter.LinterInterface { return &Rocacheck{} },
+		Name:              "rocacheck",
+		Version:           linter.GetPackageVersion("github.com/titanous/rocacheck"),
+		Url:               "https://github.com/titanous/rocacheck",
+		Unsupported:       linter.NonCertificateProfileIDs,
+		NativeMTCForms:    0,
+		NoConvertedMTCs:   false,
+		ParsesMLDSAKeys:   false,
+		KeyPolicyAgnostic: true,
+		RequiresRealKey:   true,
+		NumInstances:      config.Config.Linter.Rocacheck.NumGoroutines,
+		Interface:         func() linter.LinterInterface { return &Rocacheck{} },
 	}).Register()
 }
 

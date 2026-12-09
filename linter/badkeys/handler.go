@@ -29,12 +29,17 @@ func init() {
 
 	// Register badkeys.
 	(&linter.Linter{
-		Name:         "badkeys",
-		Version:      Version,
-		Url:          "https://github.com/badkeys/badkeys",
-		Unsupported:  linter.NonCertificateProfileIDs,
-		NumInstances: config.Config.Linter.Badkeys.NumProcesses,
-		Interface:    func() linter.LinterInterface { return &Badkeys{} },
+		Name:              "badkeys",
+		Version:           Version,
+		Url:               "https://github.com/badkeys/badkeys",
+		Unsupported:       linter.NonCertificateProfileIDs,
+		NativeMTCForms:    0,
+		NoConvertedMTCs:   false,
+		ParsesMLDSAKeys:   true,
+		KeyPolicyAgnostic: true,
+		RequiresRealKey:   true,
+		NumInstances:      config.Config.Linter.Badkeys.NumProcesses,
+		Interface:         func() linter.LinterInterface { return &Badkeys{} },
 	}).Register()
 }
 

@@ -24,12 +24,17 @@ func init() {
 	}
 
 	(&linter.Linter{
-		Name:         "section7",
-		Version:      linter.GetPackageVersion("github.com/cps-kit/section7"),
-		Url:          "https://github.com/cps-kit/section7",
-		Unsupported:  linter.NonCertificateProfileIDs,
-		NumInstances: config.Config.Linter.Section7.NumGoroutines,
-		Interface:    func() linter.LinterInterface { return &Section7{} },
+		Name:              "section7",
+		Version:           linter.GetPackageVersion("github.com/cps-kit/section7"),
+		Url:               "https://github.com/cps-kit/section7",
+		Unsupported:       linter.NonCertificateProfileIDs,
+		NativeMTCForms:    0,
+		NoConvertedMTCs:   false,
+		ParsesMLDSAKeys:   false,
+		KeyPolicyAgnostic: false,
+		RequiresRealKey:   false,
+		NumInstances:      config.Config.Linter.Section7.NumGoroutines,
+		Interface:         func() linter.LinterInterface { return &Section7{} },
 	}).Register()
 }
 

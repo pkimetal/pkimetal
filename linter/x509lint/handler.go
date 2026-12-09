@@ -33,12 +33,17 @@ func init() {
 
 	// Register x509lint.
 	(&linter.Linter{
-		Name:         "x509lint",
-		Version:      Version,
-		Url:          "https://github.com/kroeckx/x509lint",
-		Unsupported:  linter.NonTbrTevgCertificateProfileIDs,
-		NumInstances: config.Config.Linter.X509lint.NumGoroutines,
-		Interface:    func() linter.LinterInterface { return &X509lint{} },
+		Name:              "x509lint",
+		Version:           Version,
+		Url:               "https://github.com/kroeckx/x509lint",
+		Unsupported:       linter.NonTbrTevgCertificateProfileIDs,
+		NativeMTCForms:    0,
+		NoConvertedMTCs:   false,
+		ParsesMLDSAKeys:   false,
+		KeyPolicyAgnostic: false,
+		RequiresRealKey:   false,
+		NumInstances:      config.Config.Linter.X509lint.NumGoroutines,
+		Interface:         func() linter.LinterInterface { return &X509lint{} },
 	}).Register()
 }
 

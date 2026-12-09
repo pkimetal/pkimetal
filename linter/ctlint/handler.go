@@ -40,12 +40,17 @@ func init() {
 
 	// Register ctlint.
 	(&linter.Linter{
-		Name:         "ctlint",
-		Version:      linter.GetPackageVersion("github.com/crtsh/ctlint"),
-		Url:          "https://github.com/crtsh/ctlint",
-		Unsupported:  linter.NonCertificateProfileIDs,
-		NumInstances: config.Config.Linter.Ctlint.NumGoroutines,
-		Interface:    func() linter.LinterInterface { return &Ctlint{} },
+		Name:              "ctlint",
+		Version:           linter.GetPackageVersion("github.com/crtsh/ctlint"),
+		Url:               "https://github.com/crtsh/ctlint",
+		Unsupported:       slices.Concat(linter.NonCertificateProfileIDs, linter.MtcProfileIDs), // MTCs do not use Certificate Transparency.
+		NumInstances:      config.Config.Linter.Ctlint.NumGoroutines,
+		NativeMTCForms:    0,
+		NoConvertedMTCs:   false,
+		ParsesMLDSAKeys:   false,
+		KeyPolicyAgnostic: false,
+		RequiresRealKey:   false,
+		Interface:         func() linter.LinterInterface { return &Ctlint{} },
 	}).Register()
 }
 

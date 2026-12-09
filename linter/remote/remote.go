@@ -22,6 +22,8 @@ const (
 	ArtifactCertificate  = "certificate"
 	ArtifactCRL          = "crl"
 	ArtifactOCSPResponse = "ocsp"
+	ArtifactMTC          = "mtc"          // A Merkle Tree Certificate, sent as it is.
+	ArtifactTBSCertEntry = "tbscertentry" // A TBSCertificateLogEntry, sent as it is.
 )
 
 const (
@@ -101,6 +103,10 @@ func buildLinter(cfg config.RemoteLinterConfig) (*linter.Linter, error) {
 	if err != nil {
 		return nil, err
 	}
+	nativeMTCForms, noConvertedMTCs := mtcHandling(cfg.Artifacts)
+	if cfg.RequiresRealKey && nativeMTCForms&linter.MTCFORM_TBSCERTENTRY != 0 {
+		return nil, fmt.Errorf("requiresRealKey cannot be used with the %s artifact, which contains only a hash of the subject public key", ArtifactTBSCertEntry)
+	}
 	errorSeverity, err := parseSeverity("errorSeverity", cfg.ErrorSeverity, defaultErrorSeverity)
 	if err != nil {
 		return nil, err
@@ -126,12 +132,17 @@ func buildLinter(cfg config.RemoteLinterConfig) (*linter.Linter, error) {
 		timeoutSeverity: timeoutSeverity,
 	}
 	return &linter.Linter{
-		Name:         cfg.Name,
-		Version:      cfg.Version,
-		Url:          published.String(),
-		Unsupported:  unsupported,
-		NumInstances: numInstances,
-		Interface:    func() linter.LinterInterface { return backend },
+		Name:              cfg.Name,
+		Version:           cfg.Version,
+		Url:               published.String(),
+		Unsupported:       unsupported,
+		NativeMTCForms:    nativeMTCForms,
+		NoConvertedMTCs:   noConvertedMTCs,
+		ParsesMLDSAKeys:   cfg.ParsesMLDSAKeys,
+		KeyPolicyAgnostic: cfg.KeyPolicyAgnostic,
+		RequiresRealKey:   cfg.RequiresRealKey,
+		NumInstances:      numInstances,
+		Interface:         func() linter.LinterInterface { return backend },
 	}, nil
 }
 
@@ -188,24 +199,31 @@ func parseSeverity(setting, value, defaultValue string) (linter.SeverityLevel, e
 	return severity, nil
 }
 
-// unsupportedProfiles returns the profiles whose artifact type is not in
-// artifacts (default: certificates only), so that the endpoint is only sent the
-// artifact types it declares.
+// unsupportedProfiles returns the profiles that none of the artifacts (default: certificates only) apply to, so that the endpoint is only sent the artifact types it declares.  The "certificate" artifact also applies to the MTC profiles, for which the certificate that the MTC or TBSCertificateLogEntry was converted to is sent.
 func unsupportedProfiles(artifacts []string) ([]linter.ProfileId, error) {
 	if len(artifacts) == 0 {
 		artifacts = []string{ArtifactCertificate}
 	}
 	for _, artifact := range artifacts {
 		switch artifact {
-		case ArtifactCertificate, ArtifactCRL, ArtifactOCSPResponse:
+		case ArtifactCertificate, ArtifactCRL, ArtifactOCSPResponse, ArtifactMTC, ArtifactTBSCertEntry:
 		default:
-			return nil, fmt.Errorf("unknown artifact %q (want %s, %s or %s)", artifact, ArtifactCertificate, ArtifactCRL, ArtifactOCSPResponse)
+			return nil, fmt.Errorf("unknown artifact %q (want %s, %s, %s, %s or %s)", artifact, ArtifactCertificate, ArtifactCRL, ArtifactOCSPResponse, ArtifactMTC, ArtifactTBSCertEntry)
 		}
 	}
 
 	var unsupported []linter.ProfileId
 	for id := range linter.AllProfiles {
-		if id != linter.AUTODETECT && !slices.Contains(artifacts, artifactOf(id)) {
+		if id == linter.AUTODETECT {
+			continue
+		}
+		applicable := slices.Contains(artifacts, artifactOf(id))
+		if slices.Contains(linter.MtcCertificateProfileIDs, id) {
+			applicable = applicable || slices.Contains(artifacts, ArtifactMTC)
+		} else if slices.Contains(linter.MtcTBSCertEntryProfileIDs, id) {
+			applicable = applicable || slices.Contains(artifacts, ArtifactTBSCertEntry)
+		}
+		if !applicable {
 			unsupported = append(unsupported, id)
 		}
 	}
@@ -213,6 +231,19 @@ func unsupportedProfiles(artifacts []string) ([]linter.ProfileId, error) {
 	return unsupported, nil
 }
 
+// mtcHandling returns the MTC input forms that are sent as they are, and whether converted certificates must not be sent (because the "certificate" artifact is not declared).
+func mtcHandling(artifacts []string) (nativeMTCForms linter.MTCForm, noConvertedMTCs bool) {
+	if slices.Contains(artifacts, ArtifactMTC) {
+		nativeMTCForms |= linter.MTCFORM_CERTIFICATE
+	}
+	if slices.Contains(artifacts, ArtifactTBSCertEntry) {
+		nativeMTCForms |= linter.MTCFORM_TBSCERTENTRY
+	}
+	noConvertedMTCs = len(artifacts) > 0 && !slices.Contains(artifacts, ArtifactCertificate)
+	return
+}
+
+// artifactOf returns the artifact type of a profile's input, when sent as a certificate, CRL or OCSP response.
 func artifactOf(id linter.ProfileId) string {
 	switch {
 	case slices.Contains(linter.CrlProfileIDs, id):
@@ -235,10 +266,22 @@ func (l *RemoteLinter) HandleRequest(ctx context.Context, lin *linter.LinterInst
 	return l.lint(ctx, request{
 		B64Input: base64.StdEncoding.EncodeToString(lreq.DecodedInput),
 		Profile:  linter.AllProfiles[lreq.ProfileId].Name,
-		Artifact: artifactOf(lreq.ProfileId),
+		Artifact: requestArtifact(lreq),
 	})
 }
 
 func (l *RemoteLinter) ProcessResult(lresult linter.LintingResult) linter.LintingResult {
 	return lresult
+}
+
+// requestArtifact returns the artifact type of the request's input.
+func requestArtifact(lreq *linter.LintingRequest) string {
+	switch lreq.MTCForm {
+	case linter.MTCFORM_CERTIFICATE:
+		return ArtifactMTC
+	case linter.MTCFORM_TBSCERTENTRY:
+		return ArtifactTBSCertEntry
+	default:
+		return artifactOf(lreq.ProfileId)
+	}
 }

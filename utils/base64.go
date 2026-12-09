@@ -3,10 +3,11 @@ package utils
 import (
 	"encoding/base64"
 	"encoding/pem"
+	"slices"
 )
 
-func DecodePEMOrBase64(input []byte, expectedHeader string) ([]byte, error) {
-	if block, _ := pem.Decode(input); block != nil && block.Type == expectedHeader {
+func DecodePEMOrBase64(input []byte, expectedHeaders ...string) ([]byte, error) {
+	if block, _ := pem.Decode(input); block != nil && slices.Contains(expectedHeaders, block.Type) {
 		return block.Bytes, nil
 	}
 

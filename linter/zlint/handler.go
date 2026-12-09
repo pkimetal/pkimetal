@@ -75,12 +75,17 @@ SubscriberCRL = false
 
 	// Register zlint.
 	(&linter.Linter{
-		Name:         "zlint",
-		Version:      linter.GetPackageVersion("github.com/zmap/zlint"),
-		Url:          "https://github.com/zmap/zlint",
-		Unsupported:  nil,
-		NumInstances: config.Config.Linter.Zlint.NumGoroutines,
-		Interface:    func() linter.LinterInterface { return &Zlint{} },
+		Name:              "zlint",
+		Version:           linter.GetPackageVersion("github.com/zmap/zlint"),
+		Url:               "https://github.com/zmap/zlint",
+		Unsupported:       nil,
+		NativeMTCForms:    0,
+		NoConvertedMTCs:   false,
+		ParsesMLDSAKeys:   false,
+		KeyPolicyAgnostic: false,
+		RequiresRealKey:   false,
+		NumInstances:      config.Config.Linter.Zlint.NumGoroutines,
+		Interface:         func() linter.LinterInterface { return &Zlint{} },
 	}).Register()
 }
 

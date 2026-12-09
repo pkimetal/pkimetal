@@ -1,12 +1,14 @@
 # badkeys integration
 
-The [badkeys](https://github.com/badkeys/badkeys) integration checks a certificate's public key for known vulnerabilities and compromised keys, such as ROCA, Debian weak keys, Fermat-factorable RSA moduli, shared prime factors, and keys appearing in badkeys' blocklists. It checks certificates and precertificates only; it does not lint CRLs or OCSP responses.
+The [badkeys](https://github.com/badkeys/badkeys) integration checks a certificate's public key for known vulnerabilities and compromised keys, such as ROCA, Debian weak keys, Fermat-factorable RSA moduli, shared prime factors, and keys appearing in badkeys' blocklists. It checks certificates and precertificates only; it does not lint CRLs or OCSP responses. ML-DSA keys are only checked against badkeys' blocklists.
+
+For a Merkle Tree Certificate (`*_mtc` profiles), badkeys checks the MTC's subject public key, including an ML-DSA key. It is not applicable to `*_tbscertentry` profiles, because a `TBSCertificateLogEntry` contains only a hash of the subject public key.
 
 ## Installation
 
 The official pkimetal container includes badkeys and its Python runtime. badkeys' blocklists are downloaded (with `badkeys-cli --update-bl`) when the container image is built, so they reflect the blocklists available at that time; use a newer image to pick up blocklist updates.
 
-For other installations, badkeys must be importable by `python3`. By default, pkimetal looks for a badkeys installation managed by pipx and uses its site-packages directory. If badkeys is installed elsewhere, configure `linter.badkeys.pythonDir` to the directory from which the worker's `python3` process can import the `badkeys` package. pkimetal refuses to start if badkeys is enabled and no directory can be determined.
+For other installations, badkeys must be importable by `python3`, with `cryptography` 49.0.0 or later (and, optionally, pyOpenSSL, which badkeys uses for certificates that `cryptography` cannot parse). By default, pkimetal looks for a badkeys installation managed by pipx and uses its site-packages directory. If badkeys is installed elsewhere, configure `linter.badkeys.pythonDir` to the directory from which the worker's `python3` process can import the `badkeys` package. pkimetal refuses to start if badkeys is enabled and no directory can be determined.
 
 ## Configuration
 

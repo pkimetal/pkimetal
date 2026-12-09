@@ -68,7 +68,8 @@ pkimetal adds findings of its own, under the linter name `pkimetal` or the relev
 Linter | Severity | Finding | When
 --- | --- | --- | ---
 `pkimetal` | meta | `Profile: <profile>; Version: <version>` | Every successful request.
-*linter* | meta | `<linter>: Not used [Available:<bool>, Applicable:<bool>]` | The linter is disabled, or does not support the selected profile.
+*linter* | meta | `<linter>: Not used [Available:<bool>, Applicable:<bool>]` | The linter is disabled, or does not support the selected profile. If the linter is not applicable because of the input's subject public key, the reason follows in parentheses (e.g. `Applicable:false (cannot parse ML-DSA public keys)`).
+`pkimetal` | error | `Subject public key algorithm <algorithm> is not permitted by profile <profile>` | The selected profile does not permit the subject public key algorithm (see the [REST API documentation](../REST_API.md#subject-public-key-algorithms)).
 *linter* | meta | `Queued: <duration>; Runtime: <duration>; Version: <version>` | Every request that the linter processed.
 `pkimetal` | fatal | `<linter>: linting backend timed out` | A worker exceeded `backendTimeout`.
 `pkimetal` | fatal | `<linter>: <error>` | A worker crashed, produced malformed output, or produced an output line larger than 16 MiB. An oversized line does not cause a restart, because the worker remains in sync.
@@ -105,6 +106,7 @@ Integration | How it assigns severity
 `ctlint` | Translates upstream `info`, `notice`, `warning`, `error`, `bug`, and `fatal` levels; certificate parse failures are `fatal`.
 `dwklint` | Uses `info` for a non-weak key, `notice` or `warning` when coverage is limited, `error` for a weak key, and `fatal` for parse or check failures.
 `ftfy` | Reports invalid text as `error`, proposed text changes as `warning`, and skipped checks as `info`; worker or protocol failures are `fatal`.
+`mtclint` | Maps upstream `Info`, `Notice`, `Warning`, and `Error` findings to `info`, `notice`, `warning`, and `error`; an unrecognised upstream severity is reported as `fatal`.
 `paranoid` | Maps lower-level checks to `warning` and higher-level checks to `error`; unsupported checks are `notice`, while an unchecked signature is `info`.
 `pkilint` | Carries severity values from pkilint's JSON output through to pkimetal; an unknown, missing, or `meta` severity is treated as malformed worker output rather than silently becoming metadata.
 `pwnedkeys` | Uses `info` when a key is not found to be pwned and `error` when it is. API errors default to `bug`; rate limits and timeouts default to `notice`. These defaults are configurable.

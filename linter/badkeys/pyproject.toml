@@ -9,9 +9,10 @@ license = "MIT"
 readme = "README.md"
 
 [tool.poetry.dependencies]
-python = ">=3.9,<4"
+python = ">=3.9.2,<4" # cryptography 49.0.0 and later do not support Python 3.9.0 or 3.9.1.
 gmpy2 = ">=2.2.1"
-cryptography = ">=43.0.1"
+cryptography = ">=49.0.0" # badkeys imports cryptography.hazmat.primitives.asymmetric.mldsa.
+pyopenssl = "*" # badkeys falls back to pyOpenSSL for certificates that cryptography cannot parse.
 
 [build-system]
 requires = ["poetry-core"]

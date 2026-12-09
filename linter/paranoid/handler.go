@@ -38,9 +38,14 @@ func init() {
 			config.Config.Linter.Paranoid.EnableCRLs,
 			config.Config.Linter.Paranoid.EnableOCSPResponses,
 		),
-		NumInstances: config.Config.Linter.Paranoid.NumProcesses,
-		ReadySignal:  linter.PKIMETAL_READY,
-		Interface:    func() linter.LinterInterface { return &Paranoid{} },
+		NativeMTCForms:    0,
+		NoConvertedMTCs:   false,
+		ParsesMLDSAKeys:   false,
+		KeyPolicyAgnostic: true,
+		RequiresRealKey:   true,
+		NumInstances:      config.Config.Linter.Paranoid.NumProcesses,
+		ReadySignal:       linter.PKIMETAL_READY,
+		Interface:         func() linter.LinterInterface { return &Paranoid{} },
 	}).Register()
 }
 

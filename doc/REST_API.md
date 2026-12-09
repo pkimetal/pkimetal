@@ -25,7 +25,7 @@ The response `format` must be one of the following options:
 - json
 - text
 
-Use the [profiles](#get-endpoints) GET endpoint to list the supported values for `profile`. The profile must be for the type of input that the endpoint accepts (e.g., a CRL profile for `/lintcrl` and `/linttbscrl`); otherwise, the response contains a single fatal finding: "Profile not applicable to this endpoint".
+Use the [profiles](#get-endpoints) GET endpoint to list the supported values for `profile`. The profile must be for the type of input that the endpoint accepts (e.g., a `_tbscertentry` profile for `/linttbscertentry`, or a CRL profile for `/lintcrl` and `/linttbscrl`); otherwise, the response contains a single fatal finding: "Profile not applicable to this endpoint".
 
 The minimum `severity` must be one of the following options:
 
@@ -46,14 +46,45 @@ If the request is not completed within the server's request timeout (`server.req
 
 ## POST endpoints
 
-Endpoint | Description | Alternative name for b64input
+Endpoint | Description | Alternative name for b64input | PEM label
+--- | --- | --- | ---
+/lintcert | Lint a signed Certificate, Precertificate, or Merkle Tree Certificate | b64cert | `CERTIFICATE`
+/linttbscert | Lint a to-be-signed Certificate or Precertificate | b64tbscert | `TBS CERTIFICATE` (or `CERTIFICATE`)
+/linttbscertentry | Lint a Merkle Tree Certificate TBSCertificateLogEntry | b64tbscertentry | `TBS CERTIFICATE LOG ENTRY`
+/lintcrl | Lint a signed CRL | b64crl | `X509 CRL`
+/linttbscrl | Lint a to-be-signed CRL | b64tbscrl | `X509 CRL`
+/lintocsp | Lint a signed OCSP Response | b64ocsp | `OCSP RESPONSE`
+/linttbsocsp | Lint a to-be-signed OCSP Response | b64tbsocsp | `OCSP RESPONSE`
+
+PEM input must use the label listed for the endpoint; input with any other label is rejected as unrecognised.
+
+### Merkle Tree Certificates
+
+Merkle Tree Certificates (MTCs; draft-ietf-plants-merkle-tree-certs) have their own profiles, which are variants of the TLS server leaf certificate profiles (`tbr_leaf_tlsserver_dv`, `tbr_leaf_tlsserver_ov`, `tbr_leaf_tlsserver_iv`, and `tevg_leaf_tlsserver_ev`), in the same way that the `*_precertificate` profiles are:
+
+Profile suffix | Input | Endpoint
 --- | --- | ---
-/lintcert | Lint a signed Certificate or Precertificate | b64cert
-/linttbscert | Lint a to-be-signed Certificate or Precertificate | b64tbscert
-/lintcrl | Lint a signed CRL | b64crl
-/linttbscrl | Lint a to-be-signed CRL | b64tbscrl
-/lintocsp | Lint a signed OCSP Response | b64ocsp
-/linttbsocsp | Lint a to-be-signed OCSP Response | b64tbsocsp
+`_mtc` | A standalone or landmark-relative Merkle Tree Certificate | `/lintcert`
+`_tbscertentry` | A `TBSCertificateLogEntry` | `/linttbscertentry`
+
+When the profile is autodetected, `/lintcert` selects the `_mtc` variant of the detected profile if the certificate's signature algorithm is `id-alg-mtcProof`, and `/linttbscertentry` always selects the `_tbscertentry` variant. MTCs are only usable under the Chrome Quantum-resistant Root Program policy, which requires a TLS Baseline Requirements policy OID; so if an MTC or `TBSCertificateLogEntry` does not match one of those base profiles, the `tbr_leaf_tlsserver_dv` variant is selected, so that the linters report the noncompliance. MTC profiles are not applicable to `/linttbscert`.
+
+`/linttbscertentry` accepts a DER-encoded `TBSCertificateLogEntry`, in Base64 or PEM form, or as raw DER with `Content-Type: application/octet-stream`. The input must include the outer SEQUENCE tag and length; the `tbs_cert_entry_data` of an `MTCLogEntry` contains only the contents octets, so add the SEQUENCE header first.
+
+For an MTC profile, each linter is sent one of the following versions of the input, or is not applicable:
+
+- **The original MTC or `TBSCertificateLogEntry`**, for MTC-aware linters (currently [mtclint](linters/mtclint.md)).
+- **A certificate converted from the input** by [tbsconv](https://github.com/mtc-kit/tbsconv), for all other linters, including [remote linters](linters/remote.md) (unless they declare the `mtc` or `tbscertentry` artifact). The converted certificate keeps the input's version, validity, subject, unique IDs and extensions. Its serial number, signature algorithm, issuer and signature are dummy values, so that these linters do not report the ways in which MTCs differ from other TLS server certificates. Findings about the dummy fields do not describe the input.
+
+The converted certificate keeps an MTC's subject public key, except that an ML-DSA key is replaced by a dummy key for linters that cannot parse ML-DSA keys, and for linters that check whether the key algorithm is permitted (because the base TLS BR and EVG profiles do not permit ML-DSA keys). A `TBSCertificateLogEntry` contains only a hash of the subject public key, so its converted certificate always has a dummy key: an RSA key if the subject public key algorithm is `rsaEncryption` or `id-RSASSA-PSS`, and a P-384 key otherwise, so that key usage checks match the key type. The same P-384 key is used to replace an ML-DSA key.
+
+Linters that only check the subject public key (badkeys, dwklint, paranoid, pwnedkeys, and rocacheck) are never sent a dummy key: they are not applicable to `_tbscertentry` profiles, nor to an input whose ML-DSA key they cannot parse. ctlint is not applicable to MTC profiles, because MTCs do not use Certificate Transparency. When a linter is not applicable because of the input's subject public key, its `Not used` finding gives the reason (e.g., `Applicable:false (cannot parse ML-DSA public keys)`).
+
+### Subject public key algorithms
+
+ML-DSA subject public keys are permitted by the MTC profiles (as required by the Chrome Quantum-resistant Root Program policy) and by the `rfc5280_*` certificate profiles, but not by any other profile. If a certificate's (or MTC's) subject public key algorithm is not permitted by the selected profile, pkimetal reports an `error` finding: `Subject public key algorithm <algorithm> is not permitted by profile <profile>`.
+
+An `_mtc` profile can only be used for a certificate whose signature algorithm is `id-alg-mtcProof`; otherwise, the response contains a single fatal finding: "Unable to convert Merkle Tree Certificate".
 
 ## GET endpoints
 

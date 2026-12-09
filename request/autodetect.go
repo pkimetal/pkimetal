@@ -28,6 +28,9 @@ var (
 	oidExtension_PrecertificatePoison   asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 11129, 2, 4, 3}
 	oidExtension_QCStatements           asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 1, 3}
 
+	// Signature Algorithm OIDs.
+	oidAlgorithm_mtcProof asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 6, 67}
+
 	// CABForum Certificate Policy OIDs.
 	oidPolicy_TLSServer_TBR_DV          asn1.ObjectIdentifier = asn1.ObjectIdentifier{2, 23, 140, 1, 2, 1}
 	oidPolicy_TLSServer_TBR_OV          asn1.ObjectIdentifier = asn1.ObjectIdentifier{2, 23, 140, 1, 2, 2}
@@ -202,7 +205,7 @@ func (ri *RequestInfo) GetProfile(profileName string) bool {
 			ri.profileId = ri.detectCRLProfile()
 		case ENDPOINT_LINTOCSP, ENDPOINT_LINTTBSOCSP:
 			ri.profileId = linter.RFC6960_OCSPRESPONSE
-		case ENDPOINT_LINTCERT, ENDPOINT_LINTTBSCERT:
+		case ENDPOINT_LINTCERT, ENDPOINT_LINTTBSCERT, ENDPOINT_LINTTBSCERTENTRY:
 			if isRootCertificate(ri.cert) {
 				ri.profileId = ri.detectRootCertificateProfile()
 			} else if ri.cert.BasicConstraintsValid && ri.cert.IsCA {
@@ -210,21 +213,43 @@ func (ri *RequestInfo) GetProfile(profileName string) bool {
 			} else {
 				ri.profileId = ri.detectLeafCertificateProfile()
 			}
+
+			// Select the MTC variant of the detected profile, if the input is an MTC.  MTCs are only usable under the CQRP, which requires a TLS BR policy OID, so if the detected profile has no MTC variant, fall back to DV (the policy that the CQRP says MTCs SHOULD assert) so that the linters report the noncompliance.
+			isMTC := ri.endpoint == ENDPOINT_LINTTBSCERTENTRY || (ri.endpoint == ENDPOINT_LINTCERT && ri.cert.SignatureAlgorithmOID.Equal(oidAlgorithm_mtcProof))
+			if isMTC {
+				v, ok := linter.MtcVariants[ri.profileId]
+				if !ok {
+					v = linter.MtcVariants[linter.TBR_LEAF_TLSSERVER_DV]
+				}
+				if ri.endpoint == ENDPOINT_LINTTBSCERTENTRY {
+					ri.profileId = v.TBSCertEntry
+				} else {
+					ri.profileId = v.Certificate
+				}
+			}
 		}
 	}
 
 	return true
 }
 
-// ProfileMatchesEndpoint reports whether the profile is for the type of input (certificate, CRL, or OCSP response) that the endpoint accepts.
+// ProfileMatchesEndpoint reports whether the profile is for the type of input (certificate, MTC, TBSCertificateLogEntry, CRL, or OCSP response) that the endpoint accepts.
 func (ri *RequestInfo) ProfileMatchesEndpoint() bool {
-	switch ri.endpoint {
+	return endpointAcceptsProfile(ri.endpoint, ri.profileId)
+}
+
+func endpointAcceptsProfile(endpoint Endpoint, profileId linter.ProfileId) bool {
+	switch endpoint {
 	case ENDPOINT_LINTCRL, ENDPOINT_LINTTBSCRL:
-		return slices.Contains(linter.CrlProfileIDs, ri.profileId)
+		return slices.Contains(linter.CrlProfileIDs, profileId)
 	case ENDPOINT_LINTOCSP, ENDPOINT_LINTTBSOCSP:
-		return slices.Contains(linter.OcspResponseProfileIDs, ri.profileId)
+		return slices.Contains(linter.OcspResponseProfileIDs, profileId)
+	case ENDPOINT_LINTTBSCERTENTRY:
+		return slices.Contains(linter.MtcTBSCertEntryProfileIDs, profileId)
+	case ENDPOINT_LINTTBSCERT: // An MTC's proof is in its signature, so MTC profiles are not applicable to TBSCertificates.
+		return !slices.Contains(linter.NonCertificateProfileIDs, profileId) && !slices.Contains(linter.MtcProfileIDs, profileId)
 	default:
-		return !slices.Contains(linter.NonCertificateProfileIDs, ri.profileId)
+		return !slices.Contains(linter.NonCertificateProfileIDs, profileId) && !slices.Contains(linter.MtcTBSCertEntryProfileIDs, profileId)
 	}
 }
 

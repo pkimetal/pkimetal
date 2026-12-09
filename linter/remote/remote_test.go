@@ -132,7 +132,7 @@ func TestBuildLinters_Artifacts(t *testing.T) {
 	}{
 		{
 			artifacts:       []string{"certificate"},
-			wantSupported:   []linter.ProfileId{linter.TBR_LEAF_TLSSERVER_OV, linter.RFC5280_ROOT},
+			wantSupported:   []linter.ProfileId{linter.TBR_LEAF_TLSSERVER_OV, linter.RFC5280_ROOT, linter.TBR_LEAF_TLSSERVER_OV_MTC, linter.TBR_LEAF_TLSSERVER_OV_TBSCERTENTRY},
 			wantUnsupported: []linter.ProfileId{linter.RFC5280_CRL, linter.TBR_ARL, linter.RFC6960_OCSPRESPONSE},
 		},
 		{
@@ -144,6 +144,16 @@ func TestBuildLinters_Artifacts(t *testing.T) {
 			artifacts:       []string{"ocsp"},
 			wantSupported:   []linter.ProfileId{linter.RFC6960_OCSPRESPONSE, linter.TBR_OCSPRESPONSE},
 			wantUnsupported: []linter.ProfileId{linter.TBR_LEAF_TLSSERVER_OV, linter.RFC5280_CRL},
+		},
+		{
+			artifacts:       []string{"mtc"},
+			wantSupported:   []linter.ProfileId{linter.TBR_LEAF_TLSSERVER_OV_MTC},
+			wantUnsupported: []linter.ProfileId{linter.TBR_LEAF_TLSSERVER_OV, linter.TBR_LEAF_TLSSERVER_OV_TBSCERTENTRY, linter.RFC5280_CRL},
+		},
+		{
+			artifacts:       []string{"tbscertentry"},
+			wantSupported:   []linter.ProfileId{linter.TBR_LEAF_TLSSERVER_OV_TBSCERTENTRY},
+			wantUnsupported: []linter.ProfileId{linter.TBR_LEAF_TLSSERVER_OV, linter.TBR_LEAF_TLSSERVER_OV_MTC},
 		},
 		{
 			artifacts:     []string{"certificate", "crl", "ocsp"},
@@ -190,6 +200,7 @@ func TestBuildLinters_Errors(t *testing.T) {
 		{"unparseable url", []config.RemoteLinterConfig{{Name: "x", URL: "http://[::1"}}, "must be an absolute http or https URL"},
 		{"credentials in url", []config.RemoteLinterConfig{{Name: "x", URL: "https://user:pass@x/lint"}}, "url must not contain credentials; use headers instead"},
 		{"duplicate names", []config.RemoteLinterConfig{{Name: "x", URL: "http://x/"}, {Name: "x", URL: "http://y/"}}, `remote linter "x": declared more than once`},
+		{"requiresRealKey with tbscertentry", []config.RemoteLinterConfig{{Name: "x", URL: "http://x/", Artifacts: []string{"tbscertentry"}, RequiresRealKey: true}}, "requiresRealKey cannot be used with the tbscertentry artifact"},
 		{"unknown artifact", []config.RemoteLinterConfig{{Name: "x", URL: "http://x/", Artifacts: []string{"cert"}}}, `unknown artifact "cert"`},
 		{"unknown errorSeverity", []config.RemoteLinterConfig{{Name: "x", URL: "http://x/", ErrorSeverity: "serious"}}, `errorSeverity "serious" is not a valid severity`},
 		{"meta timeoutSeverity", []config.RemoteLinterConfig{{Name: "x", URL: "http://x/", TimeoutSeverity: "meta"}}, `timeoutSeverity "meta" is not a valid severity`},
@@ -231,5 +242,49 @@ func TestHandleRequest_SendsArtifactAndProfile(t *testing.T) {
 
 	if want := `{"b64input":"AAEC","profile":"rfc5280_crl","artifact":"crl"}`; body != want {
 		t.Errorf("body:\ngot  %s\nwant %s", body, want)
+	}
+}
+
+func TestBuildLinters_MTCAndKeySettings(t *testing.T) {
+	// The defaults are unchanged from before MTC support: converted certificates only, and the default key handling.
+	l, _ := buildOne(t, config.RemoteLinterConfig{Name: "x", URL: "http://x/"})
+	if l.NativeMTCForms != 0 || l.NoConvertedMTCs || l.ParsesMLDSAKeys || l.KeyPolicyAgnostic || l.RequiresRealKey {
+		t.Errorf("defaults: got %+v", l)
+	}
+
+	l, _ = buildOne(t, config.RemoteLinterConfig{Name: "x", URL: "http://x/", Artifacts: []string{"certificate", "mtc"}, ParsesMLDSAKeys: true, KeyPolicyAgnostic: true, RequiresRealKey: true})
+	if l.NativeMTCForms != linter.MTCFORM_CERTIFICATE || l.NoConvertedMTCs || !l.ParsesMLDSAKeys || !l.KeyPolicyAgnostic || !l.RequiresRealKey {
+		t.Errorf("certificate+mtc: got %+v", l)
+	}
+
+	l, _ = buildOne(t, config.RemoteLinterConfig{Name: "x", URL: "http://x/", Artifacts: []string{"mtc", "tbscertentry"}})
+	if l.NativeMTCForms != linter.MTCFORM_CERTIFICATE|linter.MTCFORM_TBSCERTENTRY || !l.NoConvertedMTCs {
+		t.Errorf("mtc+tbscertentry: got %+v", l)
+	}
+}
+
+func TestHandleRequest_SendsMTCArtifacts(t *testing.T) {
+	var body string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		body = string(b)
+		io.WriteString(w, "[]")
+	}))
+	defer server.Close()
+	_, backend := buildOne(t, config.RemoteLinterConfig{Name: "x", URL: server.URL, Artifacts: []string{"certificate", "mtc", "tbscertentry"}})
+
+	for _, c := range []struct {
+		form linter.MTCForm
+		id   linter.ProfileId
+		want string
+	}{
+		{0, linter.TBR_LEAF_TLSSERVER_DV_MTC, `{"b64input":"AAEC","profile":"tbr_leaf_tlsserver_dv_mtc","artifact":"certificate"}`},
+		{linter.MTCFORM_CERTIFICATE, linter.TBR_LEAF_TLSSERVER_DV_MTC, `{"b64input":"AAEC","profile":"tbr_leaf_tlsserver_dv_mtc","artifact":"mtc"}`},
+		{linter.MTCFORM_TBSCERTENTRY, linter.TBR_LEAF_TLSSERVER_DV_TBSCERTENTRY, `{"b64input":"AAEC","profile":"tbr_leaf_tlsserver_dv_tbscertentry","artifact":"tbscertentry"}`},
+	} {
+		backend.HandleRequest(context.Background(), nil, &linter.LintingRequest{DecodedInput: []byte{0, 1, 2}, ProfileId: c.id, MTCForm: c.form})
+		if body != c.want {
+			t.Errorf("body:\ngot  %s\nwant %s", body, c.want)
+		}
 	}
 }

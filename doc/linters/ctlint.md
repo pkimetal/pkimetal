@@ -21,6 +21,7 @@ The corresponding environment variable is `PKIMETAL_LINTER_CTLINT_NUMGOROUTINES`
 ## Lint selection
 
 - For precertificate profiles (`*_precertificate`), ctlint's precertificate checks are run.
+- Merkle Tree Certificate profiles (`*_mtc` and `*_tbscertentry`) are not applicable, because MTCs do not use Certificate Transparency.
 - For TLS server leaf certificate profiles (`tbr_leaf_*`, `tevg_leaf_*`, and ETSI TLS server leaf profiles), the embedded SCTs are checked against the CT policies for TLS server authentication certificates.
 - For Mark Certificate profiles (`bimigroup_*`), the embedded SCTs are checked against the BIMI Group's CT policy.
 - For other certificate profiles, ctlint's generic certificate checks are run.

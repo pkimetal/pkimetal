@@ -43,12 +43,17 @@ func init() {
 
 	// Register pwnedkeys.
 	(&linter.Linter{
-		Name:         "pwnedkeys",
-		Version:      "1.0.0",
-		Url:          "https://pwnedkeys.com/api/v1",
-		Unsupported:  linter.NonCertificateProfileIDs,
-		NumInstances: config.Config.Linter.Pwnedkeys.NumGoroutines,
-		Interface:    func() linter.LinterInterface { return &Pwnedkeys{} },
+		Name:              "pwnedkeys",
+		Version:           "1.0.0",
+		Url:               "https://pwnedkeys.com/api/v1",
+		Unsupported:       linter.NonCertificateProfileIDs,
+		NativeMTCForms:    0,
+		NoConvertedMTCs:   false,
+		ParsesMLDSAKeys:   false,
+		KeyPolicyAgnostic: true,
+		RequiresRealKey:   true,
+		NumInstances:      config.Config.Linter.Pwnedkeys.NumGoroutines,
+		Interface:         func() linter.LinterInterface { return &Pwnedkeys{} },
 	}).Register()
 }
 

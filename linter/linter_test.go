@@ -736,3 +736,34 @@ func TestRegister_RejectsDuplicateName(t *testing.T) {
 	}()
 	(&Linter{Name: "duplicate-test"}).Register()
 }
+
+// --- MTC profiles ---
+
+func TestMtcProfileClassification(t *testing.T) {
+	for base, v := range MtcVariants {
+		baseName := AllProfiles[base].Name
+		if got := AllProfiles[v.Certificate].Name; got != baseName+"_mtc" || !slices.Contains(MtcCertificateProfileIDs, v.Certificate) {
+			t.Errorf("%s: MTC certificate variant %q is misnamed or unclassified", baseName, got)
+		}
+		if got := AllProfiles[v.TBSCertEntry].Name; got != baseName+"_tbscertentry" || !slices.Contains(MtcTBSCertEntryProfileIDs, v.TBSCertEntry) {
+			t.Errorf("%s: TBSCertificateLogEntry variant %q is misnamed or unclassified", baseName, got)
+		}
+	}
+	if n := 2 * len(MtcVariants); len(MtcProfileIDs) != n {
+		t.Errorf("got %d MTC profiles, want %d", len(MtcProfileIDs), n)
+	}
+	for _, id := range MtcProfileIDs {
+		if slices.Contains(NonMtcProfileIDs, id) || !slices.Contains(TbrTevgLeafProfileIDs, id) {
+			t.Errorf("%s: misclassified", AllProfiles[id].Name)
+		}
+	}
+	// Every concrete profile is either an MTC profile or a non-MTC profile.
+	if got, want := len(MtcProfileIDs)+len(NonMtcProfileIDs), len(AllProfiles)-1; got != want {
+		t.Errorf("got %d MTC and non-MTC profiles, want %d", got, want)
+	}
+	for _, id := range PrecertificateProfileIDs {
+		if !slices.Contains(NonMtcProfileIDs, id) {
+			t.Errorf("%s: not classified as a non-MTC profile", AllProfiles[id].Name)
+		}
+	}
+}
