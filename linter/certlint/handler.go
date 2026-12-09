@@ -33,12 +33,17 @@ func init() {
 
 	// Register certlint.
 	(&linter.Linter{
-		Name:         "certlint",
-		Version:      Version,
-		Url:          "https://github.com/certlint/certlint",
-		Unsupported:  linter.NonCertificateProfileIDs,
-		NumInstances: config.Config.Linter.Certlint.NumProcesses,
-		Interface:    func() linter.LinterInterface { return &Certlint{} },
+		Name:              "certlint",
+		Version:           Version,
+		Url:               "https://github.com/certlint/certlint",
+		Unsupported:       linter.NonCertificateProfileIDs,
+		NativeMTCForms:    0,
+		NoConvertedMTCs:   false,
+		ParsesMLDSAKeys:   false,
+		KeyPolicyAgnostic: false,
+		RequiresRealKey:   false,
+		NumInstances:      config.Config.Linter.Certlint.NumProcesses,
+		Interface:         func() linter.LinterInterface { return &Certlint{} },
 	}).Register()
 }
 

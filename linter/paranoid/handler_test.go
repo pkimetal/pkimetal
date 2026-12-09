@@ -52,8 +52,6 @@ func TestUnsupportedProfiles(t *testing.T) {
 					wantEnabled = enableOCSPResponse
 				case strings.Contains(profile.Name, "_root"), strings.Contains(profile.Name, "_subordinate"), strings.Contains(profile.Name, "_cross_"):
 					wantEnabled = enableCA
-				case strings.HasSuffix(profile.Name, "_tbscertentry"):
-					wantEnabled = false
 				default:
 					wantEnabled = enableLeaf
 				}

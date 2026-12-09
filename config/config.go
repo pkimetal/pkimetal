@@ -20,16 +20,20 @@ import (
 // sends each artifact to, and whose findings it reports.  See
 // doc/linters/remote.md.
 type RemoteLinterConfig struct {
-	Name            string                `mapstructure:"name"`
-	URL             string                `mapstructure:"url"`
-	NumGoroutines   *int                  `mapstructure:"numGoroutines"` // nil = default (1); 0 = disabled.
-	Timeout         time.Duration         `mapstructure:"timeout"`       // 0 = default.
-	Artifacts       []string              `mapstructure:"artifacts"`
-	ErrorSeverity   string                `mapstructure:"errorSeverity"`
-	TimeoutSeverity string                `mapstructure:"timeoutSeverity"`
-	Version         string                `mapstructure:"version"`
-	Headers         map[string]string     `mapstructure:"headers"`
-	TLS             RemoteLinterTLSConfig `mapstructure:"tls"`
+	Name          string        `mapstructure:"name"`
+	URL           string        `mapstructure:"url"`
+	NumGoroutines *int          `mapstructure:"numGoroutines"` // nil = default (1); 0 = disabled.
+	Timeout       time.Duration `mapstructure:"timeout"`       // 0 = default.
+	Artifacts     []string      `mapstructure:"artifacts"`
+	// How the remote linter handles subject public keys.  The defaults (false) suit a linter that cannot parse ML-DSA keys and that does not need the real key.
+	ParsesMLDSAKeys   bool                  `mapstructure:"parsesMLDSAKeys"`
+	KeyPolicyAgnostic bool                  `mapstructure:"keyPolicyAgnostic"`
+	RequiresRealKey   bool                  `mapstructure:"requiresRealKey"`
+	ErrorSeverity     string                `mapstructure:"errorSeverity"`
+	TimeoutSeverity   string                `mapstructure:"timeoutSeverity"`
+	Version           string                `mapstructure:"version"`
+	Headers           map[string]string     `mapstructure:"headers"`
+	TLS               RemoteLinterTLSConfig `mapstructure:"tls"`
 }
 
 // RemoteLinterTLSConfig configures the TLS client used for a remote linter.

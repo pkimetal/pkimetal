@@ -41,7 +41,7 @@ func (ri *RequestInfo) parseCertificateInput() (cert *x509.Certificate, err erro
 	switch ri.endpoint {
 	case ENDPOINT_LINTTBSCERTENTRY:
 		// Retain the TBSCertificateLogEntry for the linters that natively support MTCs, and convert it to a TBSCertificate for the other linters.
-		ri.mtcInput = ri.decodedInput
+		ri.mtcForm, ri.mtcInput = linter.MTCFORM_TBSCERTENTRY, ri.decodedInput
 		if ri.decodedInput, err = tbsconv.ToTBSCertificate(ri.mtcInput); err != nil {
 			return
 		}
@@ -62,60 +62,69 @@ func (ri *RequestInfo) parseCertificateInput() (cert *x509.Certificate, err erro
 		Bytes: ri.decodedInput,
 	})
 
-	// Parse the certificate, recovering from any panics that may occur during parsing.
+	return parseCertificate(ri.decodedInput)
+}
+
+func (ri *RequestInfo) makeDummyCertificate() (err error) {
+	ri.decodedInput, err = dummySignTBSCertificate(ri.decodedInput)
+	return err
+}
+
+// dummySignTBSCertificate wraps a TBSCertificate in a dummy signature.
+func dummySignTBSCertificate(tbsCertificate []byte) ([]byte, error) {
+	// Decode enough of the TBSCertificate to discover the signature algorithm.
+	var tbs tbsCertificatePartial
+	if _, err := asn1.Unmarshal(tbsCertificate, &tbs); err != nil {
+		return nil, err
+	}
+	return dummySign(tbsCertificate, tbs.SignatureAlgorithm)
+}
+
+// parseCertificate parses a certificate, recovering from any panics that may occur during parsing.
+func parseCertificate(der []byte) (cert *x509.Certificate, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("Recovered from panic while parsing certificate: %v", r)
 		}
 	}()
-	cert, err = x509.ParseCertificate(ri.decodedInput)
-	return
-}
-
-func (ri *RequestInfo) makeDummyCertificate() error {
-	// Decode enough of the TBSCertificate to discover the signature algorithm.
-	var tbs tbsCertificatePartial
-	var err error
-	if _, err = asn1.Unmarshal(ri.decodedInput, &tbs); err != nil {
-		return err
-	}
-
-	// Wrap the TBSCertificate in a dummy signature.
-	ri.decodedInput, err = dummySign(ri.decodedInput, tbs.SignatureAlgorithm)
-	return err
+	return x509.ParseCertificate(der)
 }
 
 // mtcB64Input returns the original MTC or TBSCertificateLogEntry in PEM form.
 func (ri *RequestInfo) mtcB64Input() string {
 	pemType := "CERTIFICATE"
-	if ri.endpoint == ENDPOINT_LINTTBSCERTENTRY {
+	if ri.mtcForm == linter.MTCFORM_TBSCERTENTRY {
 		pemType = "TBS CERTIFICATE LOG ENTRY"
 	}
 	return string(pem.EncodeToMemory(&pem.Block{Type: pemType, Bytes: ri.mtcInput}))
 }
 
-// convertMTCCertificate converts a Merkle Tree Certificate to a dummy-signed certificate, if an MTC profile is selected for /lintcert, so that the linters that do not natively support MTCs are not affected by the MTC-specific issuer, serial number, signature algorithm and signature (and, for ML-DSA, subject public key).
+// convertMTCCertificate converts a Merkle Tree Certificate to a dummy-signed certificate, if an MTC profile is selected for /lintcert, so that the linters that do not natively support MTCs are not affected by the MTC-specific issuer, serial number, signature algorithm and signature (and, for an ML-DSA key, subject public key).  For an ML-DSA key, a second certificate that keeps the key is also produced, for the linters that can use it.
 func (ri *RequestInfo) convertMTCCertificate() (err error) {
 	if ri.endpoint != ENDPOINT_LINTCERT || !slices.Contains(linter.MtcCertificateProfileIDs, ri.profileId) {
 		return nil
 	}
 
-	ri.mtcInput, ri.mtcCert = ri.decodedInput, ri.cert
-	if ri.decodedInput, err = tbsconv.FromMTC(ri.mtcInput); err != nil {
-		return err
-	} else if err = ri.makeDummyCertificate(); err != nil {
+	ri.mtcForm, ri.mtcInput, ri.mtcCert = linter.MTCFORM_CERTIFICATE, ri.decodedInput, ri.cert
+	if ri.decodedInput, ri.cert, err = convertMTC(ri.mtcInput, false); err != nil {
 		return err
 	}
 	ri.b64Input = pem.EncodeToMemory(&pem.Block{
 		Type:  "CERTIFICATE",
 		Bytes: ri.decodedInput,
 	})
-
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("Recovered from panic while parsing certificate: %v", r)
-		}
-	}()
-	ri.cert, err = x509.ParseCertificate(ri.decodedInput)
+	if mldsaAlgorithmName(ri.mtcCert.RawSubjectPublicKeyInfo) != "" {
+		ri.realKeyInput, ri.realKeyCert, err = convertMTC(ri.mtcInput, true)
+	}
 	return err
+}
+
+func convertMTC(mtc []byte, preservePQCKeys bool) (der []byte, cert *x509.Certificate, err error) {
+	if der, err = tbsconv.FromMTC(mtc, preservePQCKeys); err != nil {
+		return
+	} else if der, err = dummySignTBSCertificate(der); err != nil {
+		return
+	}
+	cert, err = parseCertificate(der)
+	return
 }

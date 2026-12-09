@@ -2,9 +2,9 @@ package request
 
 import (
 	"context"
+	"encoding/pem"
 	"fmt"
 	"html"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -30,9 +30,13 @@ type RequestInfo struct {
 	b64Input     []byte // PEM or base64-encoded string.
 	decodedInput []byte
 	cert         *x509.Certificate
-	// The original Merkle Tree Certificate or TBSCertificateLogEntry, if any; the fields above then hold the certificate that it was converted to.
+	// The original Merkle Tree Certificate or TBSCertificateLogEntry, if any; the fields above then hold the certificate that it was converted to (with a dummy key, if the input's key is ML-DSA).
+	mtcForm  linter.MTCForm
 	mtcInput []byte
 	mtcCert  *x509.Certificate
+	// The certificate converted from an MTC with an ML-DSA key, keeping that key.
+	realKeyInput []byte
+	realKeyCert  *x509.Certificate
 }
 
 type LintResult struct {
@@ -105,33 +109,54 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 				RespChannel:  make(chan linter.LintingResult),
 			}
 
-			// Linters that natively support MTCs are sent the original MTC or TBSCertificateLogEntry, instead of the certificate that it was converted to.
-			lreqNativeMTC := lreq
-			if ri.mtcInput != nil {
-				lreqNativeMTC.B64Input = ri.mtcB64Input()
-				lreqNativeMTC.DecodedInput = ri.mtcInput
-				lreqNativeMTC.Cert = ri.mtcCert
+			// Determine the versions of the input that the linters can be sent.
+			mldsaAlgorithm := ri.inputMLDSAAlgorithmName()
+			in := linter.RequestInput{ProfileId: ri.profileId, MTCForm: ri.mtcForm, KeyIsMLDSA: mldsaAlgorithm != ""}
+			variants := map[linter.InputVariant]linter.LintingRequest{linter.INPUT_DUMMYKEY: lreq, linter.INPUT_REALKEY: lreq}
+			if ri.mtcInput == nil {
+				variants[linter.INPUT_ORIGINAL] = lreq
+			} else {
+				lreqOriginal := lreq
+				lreqOriginal.B64Input = ri.mtcB64Input()
+				lreqOriginal.DecodedInput = ri.mtcInput
+				lreqOriginal.Cert = ri.mtcCert
+				lreqOriginal.MTCForm = ri.mtcForm
+				variants[linter.INPUT_ORIGINAL] = lreqOriginal
+			}
+			if ri.realKeyInput != nil {
+				lreqRealKey := lreq
+				lreqRealKey.B64Input = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ri.realKeyInput}))
+				lreqRealKey.DecodedInput = ri.realKeyInput
+				lreqRealKey.Cert = ri.realKeyCert
+				variants[linter.INPUT_REALKEY] = lreqRealKey
 			}
 
 			// Send the linting request to (one of) each linter's backend(s), for each linter that is both available and applicable.
 			var lresp []linter.LintingResult
 			nlresp := 0
 			for _, l := range linter.Linters {
-				if isApplicable := !slices.Contains(l.Unsupported, lreq.ProfileId); isApplicable && (l.NumInstances > 0) {
-					if l.NativeMTC {
-						l.ReqChannel <- lreqNativeMTC
-					} else {
-						l.ReqChannel <- lreq
-					}
+				variant, reason := linter.INPUT_NONE, ""
+				if l.SupportsProfile(lreq.ProfileId) {
+					variant, reason = l.SelectInput(in)
+				}
+				if isApplicable := variant != linter.INPUT_NONE; isApplicable && (l.NumInstances > 0) {
+					l.ReqChannel <- variants[variant]
 					nlresp++
 				} else {
+					applicable := fmt.Sprintf("%t", isApplicable)
+					if reason != "" {
+						applicable += " (" + reason + ")"
+					}
 					lresp = append(lresp, linter.LintingResult{
 						LinterName: l.Name,
 						Severity:   linter.SEVERITY_META,
-						Finding:    fmt.Sprintf("%s: Not used [Available:%t, Applicable:%t]", l.Name, (l.NumInstances > 0), isApplicable),
+						Finding:    fmt.Sprintf("%s: Not used [Available:%t, Applicable:%s]", l.Name, (l.NumInstances > 0), applicable),
 					})
 				}
 			}
+
+			// The profiles belong to pkimetal, so pkimetal reports a subject public key algorithm that the profile does not permit.
+			lresp = append(lresp, keyAlgorithmFindings(ri.profileId, mldsaAlgorithm)...)
 
 			// Wait for all of the used linters to finish writing results to the
 			// response channel, or for the request deadline to be exceeded.

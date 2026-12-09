@@ -65,6 +65,8 @@ github.com/mtc-kit/mtclint v0.0.0-20261207153812-ebb12aee06c1 h1:DBQb1+FnclNr3+r
 github.com/mtc-kit/mtclint v0.0.0-20261207153812-ebb12aee06c1/go.mod h1:P91Um8id0UakRy1QI2jWl/T564uyfoLbw5X51K6ZC7I=
 github.com/mtc-kit/tbsconv v0.0.0-20261202152334-220d0b674760 h1:pno0WnY4emJFCiS+xPSbQLFVjMKkLH177IBltYRpeVM=
 github.com/mtc-kit/tbsconv v0.0.0-20261202152334-220d0b674760/go.mod h1:dIHL05oSjI0M+azufBNTNVowTXe22m2PgFjcZtw+EF8=
+github.com/mtc-kit/tbsconv v0.0.0-20261209145645-4b53fbebf953 h1:YoMOtzfAZFhRAx/Mk+uFd1G4r7JP/s6dx1/bdP/lVkY=
+github.com/mtc-kit/tbsconv v0.0.0-20261209145645-4b53fbebf953/go.mod h1:dIHL05oSjI0M+azufBNTNVowTXe22m2PgFjcZtw+EF8=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 h1:C3w9PqII01/Oq1c1nUAm88MOHcQC9l5mIlSMApZMrHA=
 github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822/go.mod h1:+n7T8mK8HuQTcFwEeznm/DIxMOiR9yIdICNftLE1DvQ=
 github.com/ncruces/go-strftime v1.2.0 h1:YoXY6lZj7fKOGvyMS1pMFKFURdu6wXvnx5LYjyqTScQ=

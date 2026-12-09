@@ -205,7 +205,7 @@ func TestMTCCertificate_AutodetectAndConvert(t *testing.T) {
 	if err = ri.convertMTCCertificate(); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	wantTBS, err := tbsconv.FromMTC(mtc)
+	wantTBS, err := tbsconv.FromMTC(mtc, false)
 	if err != nil {
 		t.Fatal(err)
 	}

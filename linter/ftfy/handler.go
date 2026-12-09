@@ -42,12 +42,17 @@ func init() {
 
 	// Register ftfy.
 	(&linter.Linter{
-		Name:         "ftfy",
-		Version:      Version,
-		Url:          "https://github.com/rspeer/python-ftfy",
-		Unsupported:  linter.NonCertificateProfileIDs,
-		NumInstances: config.Config.Linter.Ftfy.NumProcesses,
-		Interface:    func() linter.LinterInterface { return &Ftfy{} },
+		Name:              "ftfy",
+		Version:           Version,
+		Url:               "https://github.com/rspeer/python-ftfy",
+		Unsupported:       linter.NonCertificateProfileIDs,
+		NativeMTCForms:    0,
+		NoConvertedMTCs:   false,
+		ParsesMLDSAKeys:   false,
+		KeyPolicyAgnostic: false,
+		RequiresRealKey:   false,
+		NumInstances:      config.Config.Linter.Ftfy.NumProcesses,
+		Interface:         func() linter.LinterInterface { return &Ftfy{} },
 	}).Register()
 }
 

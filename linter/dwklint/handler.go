@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/x509"
 	"fmt"
-	"slices"
 
 	"github.com/pkimetal/pkimetal/config"
 	"github.com/pkimetal/pkimetal/linter"
@@ -36,13 +35,17 @@ func init() {
 
 	// Register dwklint.
 	(&linter.Linter{
-		Name:         "dwklint",
-		Version:      linter.GetPackageVersion("github.com/CVE-2008-0166/dwklint/v2"),
-		Url:          "https://github.com/CVE-2008-0166/dwklint",
-		Unsupported:  slices.Concat(linter.NonCertificateProfileIDs, linter.MtcTBSCertEntryProfileIDs), // An MTC TBSCertificateLogEntry contains only a hash of the subject public key.
-		NativeMTC:    true,
-		NumInstances: config.Config.Linter.Dwklint.NumGoroutines,
-		Interface:    func() linter.LinterInterface { return &Dwklint{} },
+		Name:              "dwklint",
+		Version:           linter.GetPackageVersion("github.com/CVE-2008-0166/dwklint/v2"),
+		Url:               "https://github.com/CVE-2008-0166/dwklint",
+		Unsupported:       linter.NonCertificateProfileIDs,
+		NativeMTCForms:    0,
+		NoConvertedMTCs:   false,
+		ParsesMLDSAKeys:   false,
+		KeyPolicyAgnostic: false,
+		RequiresRealKey:   true,
+		NumInstances:      config.Config.Linter.Dwklint.NumGoroutines,
+		Interface:         func() linter.LinterInterface { return &Dwklint{} },
 	}).Register()
 }
 

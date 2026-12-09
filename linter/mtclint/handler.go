@@ -17,13 +17,17 @@ type Mtclint struct{}
 func init() {
 	// Register mtclint.
 	(&linter.Linter{
-		Name:         "mtclint",
-		Version:      linter.GetPackageVersion("github.com/mtc-kit/mtclint"),
-		Url:          "https://github.com/mtc-kit/mtclint",
-		Unsupported:  linter.NonMtcProfileIDs,
-		NativeMTC:    true,
-		NumInstances: config.Config.Linter.Mtclint.NumGoroutines,
-		Interface:    func() linter.LinterInterface { return &Mtclint{} },
+		Name:              "mtclint",
+		Version:           linter.GetPackageVersion("github.com/mtc-kit/mtclint"),
+		Url:               "https://github.com/mtc-kit/mtclint",
+		Unsupported:       linter.NonMtcProfileIDs,
+		NativeMTCForms:    linter.MTCFORM_CERTIFICATE | linter.MTCFORM_TBSCERTENTRY,
+		NoConvertedMTCs:   true,
+		ParsesMLDSAKeys:   true,
+		KeyPolicyAgnostic: false,
+		RequiresRealKey:   false,
+		NumInstances:      config.Config.Linter.Mtclint.NumGoroutines,
+		Interface:         func() linter.LinterInterface { return &Mtclint{} },
 	}).Register()
 }
 

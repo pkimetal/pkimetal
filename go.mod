@@ -11,7 +11,7 @@ require (
 	github.com/goccy/go-json v0.12.0
 	github.com/google/certificate-transparency-go v1.4.0
 	github.com/mtc-kit/mtclint v0.0.0-20261207153812-ebb12aee06c1
-	github.com/mtc-kit/tbsconv v0.0.0-20261202152334-220d0b674760
+	github.com/mtc-kit/tbsconv v0.0.0-20261209145645-4b53fbebf953
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
 	github.com/sergi/go-diff v1.4.5

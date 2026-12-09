@@ -68,7 +68,8 @@ pkimetal adds findings of its own, under the linter name `pkimetal` or the relev
 Linter | Severity | Finding | When
 --- | --- | --- | ---
 `pkimetal` | meta | `Profile: <profile>; Version: <version>` | Every successful request.
-*linter* | meta | `<linter>: Not used [Available:<bool>, Applicable:<bool>]` | The linter is disabled, or does not support the selected profile.
+*linter* | meta | `<linter>: Not used [Available:<bool>, Applicable:<bool>]` | The linter is disabled, or does not support the selected profile. If the linter is not applicable because of the input's subject public key, the reason follows in parentheses (e.g. `Applicable:false (cannot parse ML-DSA public keys)`).
+`pkimetal` | error | `Subject public key algorithm <algorithm> is not permitted by profile <profile>` | The selected profile does not permit the subject public key algorithm (see the [REST API documentation](../REST_API.md#subject-public-key-algorithms)).
 *linter* | meta | `Queued: <duration>; Runtime: <duration>; Version: <version>` | Every request that the linter processed.
 `pkimetal` | fatal | `<linter>: linting backend timed out` | A worker exceeded `backendTimeout`.
 `pkimetal` | fatal | `<linter>: <error>` | A worker crashed, produced malformed output, or produced an output line larger than 16 MiB. An oversized line does not cause a restart, because the worker remains in sync.

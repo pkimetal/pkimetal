@@ -9,10 +9,11 @@ import (
 type ProfileId int
 
 type Profile struct {
-	Name        string
-	Source      string
-	Description string
-	Linters     []*string
+	Name               string
+	Source             string
+	Description        string
+	Linters            []*string
+	MLDSAKeysPermitted bool `json:"-"` // The profile permits ML-DSA subject public keys.
 }
 
 const (
@@ -284,6 +285,9 @@ var (
 		TBR_LEAF_TLSSERVER_IV:  {Certificate: TBR_LEAF_TLSSERVER_IV_MTC, TBSCertEntry: TBR_LEAF_TLSSERVER_IV_TBSCERTENTRY},
 		TEVG_LEAF_TLSSERVER_EV: {Certificate: TEVG_LEAF_TLSSERVER_EV_MTC, TBSCertEntry: TEVG_LEAF_TLSSERVER_EV_TBSCERTENTRY},
 	}
+
+	// MtcBaseProfile maps each MTC variant profile to its base profile.
+	MtcBaseProfile = map[ProfileId]ProfileId{}
 )
 
 // MtcVariant identifies the MTC variants of a base profile: a Merkle Tree Certificate (standalone or landmark-relative), and a TBSCertificateLogEntry.
@@ -292,6 +296,17 @@ type MtcVariant struct {
 }
 
 func init() {
+	for base, v := range MtcVariants {
+		MtcBaseProfile[v.Certificate], MtcBaseProfile[v.TBSCertEntry] = base, base
+	}
+
+	// ML-DSA keys are permitted by the MTC profiles (as required by the Chrome Quantum-resistant Root Program policy) and by the RFC5280 certificate profiles (see RFC9881), but not by the other profiles.
+	for k, v := range AllProfiles {
+		_, isMTC := MtcBaseProfile[k]
+		v.MLDSAKeysPermitted = isMTC || (strings.HasPrefix(v.Name, "rfc5280_") && !strings.HasSuffix(v.Name, "_crl") && !strings.HasSuffix(v.Name, "_arl"))
+		AllProfiles[k] = v
+	}
+
 	// First pass.  Populate lists that don't intersect with other lists.
 	for k, v := range AllProfiles {
 		if strings.HasSuffix(v.Name, "_crl") || strings.HasSuffix(v.Name, "_arl") {
@@ -364,7 +379,7 @@ func ProfileIDList(list []ProfileId) string {
 
 func registerLinterWithProfiles(linter *Linter) {
 	for id, profile := range AllProfiles {
-		if !slices.Contains(linter.Unsupported, id) {
+		if linter.SupportsProfile(id) {
 			profile.Linters = append(profile.Linters, &linter.Name)
 			AllProfiles[id] = profile
 		}

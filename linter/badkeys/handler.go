@@ -2,7 +2,6 @@ package badkeys
 
 import (
 	"context"
-	"slices"
 
 	"github.com/pkimetal/pkimetal/config"
 	"github.com/pkimetal/pkimetal/linter"
@@ -30,13 +29,17 @@ func init() {
 
 	// Register badkeys.
 	(&linter.Linter{
-		Name:         "badkeys",
-		Version:      Version,
-		Url:          "https://github.com/badkeys/badkeys",
-		Unsupported:  slices.Concat(linter.NonCertificateProfileIDs, linter.MtcTBSCertEntryProfileIDs), // An MTC TBSCertificateLogEntry contains only a hash of the subject public key.
-		NativeMTC:    true,
-		NumInstances: config.Config.Linter.Badkeys.NumProcesses,
-		Interface:    func() linter.LinterInterface { return &Badkeys{} },
+		Name:              "badkeys",
+		Version:           Version,
+		Url:               "https://github.com/badkeys/badkeys",
+		Unsupported:       linter.NonCertificateProfileIDs,
+		NativeMTCForms:    0,
+		NoConvertedMTCs:   false,
+		ParsesMLDSAKeys:   true,
+		KeyPolicyAgnostic: true,
+		RequiresRealKey:   true,
+		NumInstances:      config.Config.Linter.Badkeys.NumProcesses,
+		Interface:         func() linter.LinterInterface { return &Badkeys{} },
 	}).Register()
 }
 
