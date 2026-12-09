@@ -4,6 +4,7 @@ import (
 	"encoding/asn1"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/pkimetal/pkimetal/linter"
 
@@ -101,7 +102,7 @@ func TestLintCertificate(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			results := lintCertificate(c.der)
+			results := lintCertificate(c.der, &mtclint.Context{Now: time.Now()})
 			gotNotice := len(results) > 0 && results[0].Severity == linter.SEVERITY_NOTICE && strings.HasPrefix(results[0].Finding, undetermined)
 			gotParseErr := len(results) == 1 && results[0].Severity == linter.SEVERITY_ERROR && strings.HasPrefix(results[0].Finding, "Unable to parse Merkle Tree Certificate: ")
 			if gotNotice != c.wantNotice || gotParseErr != c.wantParseErr {

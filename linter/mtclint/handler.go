@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/pkimetal/pkimetal/config"
 	"github.com/pkimetal/pkimetal/linter"
@@ -39,28 +40,30 @@ func (l *Mtclint) StopInstance(lin *linter.LinterInstance) {
 }
 
 func (l *Mtclint) HandleRequest(ctx context.Context, lin *linter.LinterInstance, lreq *linter.LintingRequest) []linter.LintingResult {
+	// The only context that pkimetal supplies is the current time; checks that need other context are skipped.
+	mctx := &mtclint.Context{Now: time.Now()}
 	if slices.Contains(linter.MtcTBSCertEntryProfileIDs, lreq.ProfileId) {
-		return convertFindings(mtclint.LintTBSCertificateLogEntry(lreq.DecodedInput, nil))
+		return convertFindings(mtclint.LintTBSCertificateLogEntry(lreq.DecodedInput, mctx))
 	}
-	return lintCertificate(lreq.DecodedInput)
+	return lintCertificate(lreq.DecodedInput, mctx)
 }
 
 // lintCertificate lints a Merkle Tree Certificate, according to whether it is standalone or landmark-relative.
-func lintCertificate(der []byte) []linter.LintingResult {
-	certType, err := mtclint.DetectCertificateType(der, nil)
+func lintCertificate(der []byte, mctx *mtclint.Context) []linter.LintingResult {
+	certType, err := mtclint.DetectCertificateType(der, mctx)
 	if err != nil {
 		return []linter.LintingResult{{Severity: linter.SEVERITY_ERROR, Finding: "Unable to parse Merkle Tree Certificate: " + err.Error()}}
 	}
 
 	switch certType {
 	case mtclint.Standalone:
-		return convertFindings(mtclint.LintStandalone(der, nil))
+		return convertFindings(mtclint.LintStandalone(der, mctx))
 	case mtclint.LandmarkRelative:
-		return convertFindings(mtclint.LintLandmarkRelative(der, nil))
+		return convertFindings(mtclint.LintLandmarkRelative(der, mctx))
 	default:
 		// Lint as both types, omitting the duplicate findings from the checks that are common to both.
-		findings := mtclint.LintStandalone(der, nil)
-		for _, f := range mtclint.LintLandmarkRelative(der, nil) {
+		findings := mtclint.LintStandalone(der, mctx)
+		for _, f := range mtclint.LintLandmarkRelative(der, mctx) {
 			if !slices.Contains(findings, f) {
 				findings = append(findings, f)
 			}
