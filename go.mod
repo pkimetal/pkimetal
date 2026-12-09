@@ -1,15 +1,15 @@
 module github.com/pkimetal/pkimetal
 
-go 1.27.4
+go 1.27.5
 
 require (
 	github.com/CVE-2008-0166/dwklint/v2 v2.1.0
 	github.com/cps-kit/section7 v0.1.0
-	github.com/crtsh/ccadb_data v1.20261204.234137
-	github.com/crtsh/ctlint v0.0.0-20261127113225-94c5ac59712d
+	github.com/crtsh/ccadb_data v1.20261209.22140
+	github.com/crtsh/ctlint v0.0.0-20261208095804-ee2162821d4a
 	github.com/crtsh/ctloglists v1.20261127.113000
 	github.com/goccy/go-json v0.12.0
-	github.com/google/certificate-transparency-go v1.4.0
+	github.com/google/certificate-transparency-go v1.5.0
 	github.com/mtc-kit/mtclint v0.0.0-20261207153812-ebb12aee06c1
 	github.com/mtc-kit/tbsconv v0.0.0-20261209145645-4b53fbebf953
 	github.com/prometheus/client_golang v1.25.0
@@ -17,7 +17,7 @@ require (
 	github.com/sergi/go-diff v1.4.5
 	github.com/spf13/viper v1.21.0
 	github.com/titanous/rocacheck v0.0.0-20171023193734-afe73141d399
-	github.com/valyala/fasthttp v1.81.0
+	github.com/valyala/fasthttp v1.82.0
 	github.com/zmap/zcrypto v0.0.0-20261121201429-2f4b44a7a06d
 	github.com/zmap/zlint/v3 v3.7.3
 	go.uber.org/automaxprocs v1.6.0
@@ -41,7 +41,7 @@ require (
 	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/kroeckx/x509lint v0.0.0-20260109123110-103c92f2f1ad // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
-	github.com/molecule-man/go-brrr v1.3.1 // indirect
+	github.com/molecule-man/go-brrr v1.3.2-0.20261101111244-7f3bd1ff320b // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/ncruces/go-strftime v1.2.0 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect
@@ -60,8 +60,8 @@ require (
 	github.com/weppos/publicsuffix-go v0.50.4 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
-	golang.org/x/net v0.63.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect

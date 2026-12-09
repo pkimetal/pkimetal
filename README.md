@@ -81,6 +81,10 @@ External endpoints can be added as linters without rebuilding pkimetal; see [Rem
 - [Stable](https://github.com/pkimetal/pkimetal/pkgs/container/pkimetal) releases: These have a "vX.X.X" tag on GHCR and are automatically built and published whenever a corresponding [pkimetal release](https://github.com/pkimetal/pkimetal/releases) is created. The most recent Stable release also receives the "latest" tag. Since Stable releases track versioned releases of each linter project (wherever possible), **only Stable releases are recommended for production usage**.
 - [Development](https://github.com/pkimetal/pkimetal/pkgs/container/pkimetal-dev) releases: These have a "YYYYMMDDHHMMSS" tag on GHCR and are automatically built and published whenever a corresponding [commit](https://github.com/pkimetal/pkimetal/commits/main/) is pushed to the "main" branch. Since Development releases also track the latest commits to the "main"/"master" branch of each linter project, they are NOT RECOMMENDED for production usage.
 
+The scheduled dependency updates use [update_go_base_image.sh](update_go_base_image.sh) to pin the Go builder and Alpine runtime together. The updater chooses the newest stable Alpine major.minor available for both the required Go version and the runtime, and refreshes both image digests. Alpine upgrades wait until a matching Go image is published; Go patch updates do not need to wait for a new Alpine release. Dependabot leaves both images to this updater.
+
+The updater requires Bash, Go, curl, jq, and Docker Buildx. Run its regression tests with `bash update_go_base_image_test.sh`.
+
 ## Public instances
 
 Sectigo provides public instances of pkimetal that correspond to the two release cycles:
