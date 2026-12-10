@@ -11,7 +11,7 @@ require (
 	github.com/goccy/go-json v0.12.0
 	github.com/google/certificate-transparency-go v1.5.0
 	github.com/mtc-kit/mtclint v0.0.0-20261207153812-ebb12aee06c1
-	github.com/mtc-kit/tbsconv v0.0.0-20261209145645-4b53fbebf953
+	github.com/mtc-kit/tbsconv v0.0.0-20261210140802-8e5a45dbc141
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
 	github.com/sergi/go-diff v1.4.5
@@ -66,7 +66,7 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	k8s.io/klog/v2 v2.140.0 // indirect
-	modernc.org/libc v1.83.0 // indirect
+	modernc.org/libc v1.83.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.13.1 // indirect
 	modernc.org/sqlite v1.64.0 // indirect
