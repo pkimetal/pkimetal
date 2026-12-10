@@ -86,7 +86,7 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 		} else if requestBody := fhctx.Request.Body(); len(requestBody) == 0 {
 			errorMessage = "Empty request body"
 		} else if err = ri.GetInput(fhctx); err != nil {
-			errorMessage = "Unrecognised input"
+			errorMessage = inputErrorMessage(err)
 		} else if n := max(findOversizedInteger(ri.decodedInput, config.Config.Linter.MaxIntegerBits), findOversizedInteger(ri.mtcInput, config.Config.Linter.MaxIntegerBits)); n > 0 {
 			errorMessage = fmt.Sprintf("Input contains a %d-bit INTEGER, which exceeds the %d-bit limit", n, config.Config.Linter.MaxIntegerBits)
 		} else if !ri.GetProfile(paramS(fhctx, "profile")) {

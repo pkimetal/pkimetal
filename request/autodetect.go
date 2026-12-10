@@ -15,7 +15,17 @@ import (
 )
 
 var (
-	// Additional Extended Key Usage OIDs.
+	// Extended Key Usage OIDs.
+	oidEKU_Any                                    asn1.ObjectIdentifier = asn1.ObjectIdentifier{2, 5, 29, 37, 0}
+	oidEKU_ServerAuth                             asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 1}
+	oidEKU_ClientAuth                             asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 2}
+	oidEKU_CodeSigning                            asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 3}
+	oidEKU_EmailProtection                        asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 4}
+	oidEKU_TimeStamping                           asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 8}
+	oidEKU_OCSPSigning                            asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 9}
+	oidEKU_MicrosoftServerGatedCrypto             asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 10, 3, 3}
+	oidEKU_NetscapeServerGatedCrypto              asn1.ObjectIdentifier = asn1.ObjectIdentifier{2, 16, 840, 1, 113730, 4, 1}
+	oidEKU_MicrosoftKernelModeCodeSigning         asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 61, 1, 1}
 	oidEKU_DocumentSigning                        asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 5, 5, 7, 3, 36}
 	oidEKU_PrecertificateSigning                  asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 11129, 2, 4, 4}
 	oidEKU_MicrosoftDocumentSigning               asn1.ObjectIdentifier = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 311, 10, 3, 12}
@@ -115,37 +125,37 @@ func getQualifiedStatementInfo(extensions []pkix.Extension) (bool, bool, bool) {
 	return isQualified, isEidasQualified, isPSD2
 }
 
-func hasAnyNaturalPersonAttribute(subject pkix.Name) bool {
-	for _, name := range subject.Names {
-		if name.Type.Equal(oidAttribute_givenName) || name.Type.Equal(oidAttribute_surname) || name.Type.Equal(oidAttribute_pseudonym) {
+func hasAnyNaturalPersonAttribute(subject []nameAttribute) bool {
+	for _, name := range subject {
+		if name.oid.Equal(oidAttribute_givenName) || name.oid.Equal(oidAttribute_surname) || name.oid.Equal(oidAttribute_pseudonym) {
 			return true
 		}
 	}
 	return false
 }
 
-func hasOrganizationNameAttribute(subject pkix.Name) bool {
-	for _, name := range subject.Names {
-		if name.Type.Equal(oidAttribute_organizationName) {
+func hasOrganizationNameAttribute(subject []nameAttribute) bool {
+	for _, name := range subject {
+		if name.oid.Equal(oidAttribute_organizationName) {
 			return true
 		}
 	}
 	return false
 }
 
-func hasJurisdictionCountryNameAttribute(subject pkix.Name) bool {
-	for _, name := range subject.Names {
-		if name.Type.Equal(oidAttribute_jurisdictionCountryName) {
+func hasJurisdictionCountryNameAttribute(subject []nameAttribute) bool {
+	for _, name := range subject {
+		if name.oid.Equal(oidAttribute_jurisdictionCountryName) {
 			return true
 		}
 	}
 	return false
 }
 
-func hasBIMIMarkTypeAttribute(subject pkix.Name) (bool, bool) {
-	for _, name := range subject.Names {
-		if name.Type.Equal(oidAttribute_markType) {
-			switch name.Value {
+func hasBIMIMarkTypeAttribute(subject []nameAttribute) (bool, bool) {
+	for _, name := range subject {
+		if name.oid.Equal(oidAttribute_markType) {
+			switch name.value {
 			case "Registered Mark", "Government Mark":
 				return true, true
 			case "Prior Use Mark", "Modified Registered Mark":
@@ -156,20 +166,54 @@ func hasBIMIMarkTypeAttribute(subject pkix.Name) (bool, bool) {
 	return false, false
 }
 
-func isRootCertificate(cert *x509.Certificate) bool {
-	if cert.Version >= 3 && (!cert.BasicConstraintsValid || !cert.IsCA) {
+// isRootCertificate reports whether a certificate is self-signed.  cert is nil if zcrypto could not parse the certificate, in which case the self-signature cannot be checked.
+func isRootCertificate(c *certInfo, cert *x509.Certificate) bool {
+	if c.version >= 3 && (!c.basicConstraintsValid || !c.isCA) {
 		return false
-	} else if cert.CheckSignatureFrom(cert) == nil {
+	} else if cert != nil && cert.CheckSignatureFrom(cert) == nil {
 		return true
-	} else if !hasUnsupportedSignatureAlgorithm(cert) {
+	} else if cert != nil && !hasUnsupportedSignatureAlgorithm(cert) {
 		return false
-	} else if !bytes.Equal(cert.RawSubject, cert.RawIssuer) {
+	} else if !bytes.Equal(c.rawSubject, c.rawIssuer) {
 		return false
-	} else if cert.Version >= 3 && len(cert.AuthorityKeyId) > 0 && len(cert.SubjectKeyId) > 0 && !bytes.Equal(cert.AuthorityKeyId, cert.SubjectKeyId) {
+	} else if c.version >= 3 && len(c.authorityKeyId) > 0 && len(c.subjectKeyId) > 0 && !bytes.Equal(c.authorityKeyId, c.subjectKeyId) {
 		return false
 	} else {
 		return true
 	}
+}
+
+type ekuSummary struct {
+	anyOrNone, serverAuth, clientAuth, emailProtection, codeSigning, timeStamping, ocspSigning, bimi, documentSigning, precertificateSigning bool
+}
+
+func summarizeEKUs(ekus []asn1.ObjectIdentifier) ekuSummary {
+	s := ekuSummary{anyOrNone: len(ekus) == 0}
+	for _, eku := range ekus {
+		switch {
+		case eku.Equal(oidEKU_Any):
+			s.anyOrNone = true
+		case eku.Equal(oidEKU_ServerAuth), eku.Equal(oidEKU_MicrosoftServerGatedCrypto), eku.Equal(oidEKU_NetscapeServerGatedCrypto):
+			s.serverAuth = true
+		case eku.Equal(oidEKU_ClientAuth):
+			s.clientAuth = true
+		case eku.Equal(oidEKU_EmailProtection):
+			s.emailProtection = true
+		case eku.Equal(oidEKU_CodeSigning), eku.Equal(oidEKU_MicrosoftKernelModeCodeSigning), eku.Equal(oidEKU_MicrosoftCommercialCodeSigning):
+			s.codeSigning = true
+		case eku.Equal(oidEKU_TimeStamping):
+			s.timeStamping = true
+		case eku.Equal(oidEKU_OCSPSigning):
+			s.ocspSigning = true
+		case eku.Equal(oidEKU_BrandIndicatorforMessageIdentification):
+			s.bimi = true
+		case eku.Equal(oidEKU_DocumentSigning), eku.Equal(oidEKU_MicrosoftDocumentSigning), eku.Equal(oidEKU_AdobeAuthenticDocumentsTrust):
+			s.documentSigning = true
+		case eku.Equal(oidEKU_PrecertificateSigning):
+			s.precertificateSigning = true
+		}
+	}
+	return s
 }
 
 func hasUnsupportedSignatureAlgorithm(cert *x509.Certificate) bool {
@@ -206,16 +250,20 @@ func (ri *RequestInfo) GetProfile(profileName string) bool {
 		case ENDPOINT_LINTOCSP, ENDPOINT_LINTTBSOCSP:
 			ri.profileId = linter.RFC6960_OCSPRESPONSE
 		case ENDPOINT_LINTCERT, ENDPOINT_LINTTBSCERT, ENDPOINT_LINTTBSCERTENTRY:
-			if isRootCertificate(ri.cert) {
+			c, err := parseCertInfo(ri.decodedInput)
+			if err != nil { // Unreachable via GetInput, which has already checked that the input is a certificate.
+				ri.profileId = linter.RFC5280_LEAF
+				break
+			} else if isRootCertificate(c, ri.cert) {
 				ri.profileId = ri.detectRootCertificateProfile()
-			} else if ri.cert.BasicConstraintsValid && ri.cert.IsCA {
-				ri.profileId = ri.detectSubordinateCertificateProfile()
+			} else if c.basicConstraintsValid && c.isCA {
+				ri.profileId = detectSubordinateCertificateProfile(c)
 			} else {
-				ri.profileId = ri.detectLeafCertificateProfile()
+				ri.profileId = detectLeafCertificateProfile(c)
 			}
 
 			// Select the MTC variant of the detected profile, if the input is an MTC.  MTCs are only usable under the CQRP, which requires a TLS BR policy OID, so if the detected profile has no MTC variant, fall back to DV (the policy that the CQRP says MTCs SHOULD assert) so that the linters report the noncompliance.
-			isMTC := ri.endpoint == ENDPOINT_LINTTBSCERTENTRY || (ri.endpoint == ENDPOINT_LINTCERT && ri.cert.SignatureAlgorithmOID.Equal(oidAlgorithm_mtcProof))
+			isMTC := ri.endpoint == ENDPOINT_LINTTBSCERTENTRY || (ri.endpoint == ENDPOINT_LINTCERT && c.signatureAlgorithm.Equal(oidAlgorithm_mtcProof))
 			if isMTC {
 				v, ok := linter.MtcVariants[ri.profileId]
 				if !ok {
@@ -299,16 +347,16 @@ func (ri *RequestInfo) detectRootCertificateProfile() linter.ProfileId {
 	return linter.RFC5280_ROOT
 }
 
-func (ri *RequestInfo) detectSubordinateCertificateProfile() linter.ProfileId {
+func detectSubordinateCertificateProfile(c *certInfo) linter.ProfileId {
+	eku := summarizeEKUs(c.extKeyUsages)
+
 	// CT is intended for the WebPKI, so the Precertificate Signing EKU implies TLS BR scope.
-	for _, eku := range ri.cert.UnknownExtKeyUsage {
-		if eku.Equal(oidEKU_PrecertificateSigning) {
-			return linter.TBR_SUBORDINATE_PRECERTSIGNING
-		}
+	if eku.precertificateSigning {
+		return linter.TBR_SUBORDINATE_PRECERTSIGNING
 	}
 
 	// Determine the subordinate certificate profile based on CABForum certificate policy OIDs.
-	for _, p := range ri.cert.PolicyIdentifiers {
+	for _, p := range c.policies {
 		if p.Equal(oidPolicy_TLSServer_TBR_DV) || p.Equal(oidPolicy_TLSServer_TBR_OV) || p.Equal(oidPolicy_TLSServer_TBR_IV) {
 			return linter.TBR_SUBORDINATE_TLSSERVER
 		} else if p.Equal(oidPolicy_TLSServer_TEVG_EV) {
@@ -322,54 +370,27 @@ func (ri *RequestInfo) detectSubordinateCertificateProfile() linter.ProfileId {
 		}
 	}
 
-	// Look for common EKUs in the certificate.
-	hasAnyOrNoEKU := (len(ri.cert.ExtKeyUsage) == 0 && len(ri.cert.UnknownExtKeyUsage) == 0)
-	var hasServerAuthEKU, hasEmailProtectionEKU, hasCodeSigningEKU, hasTimeStampingEKU, hasBIMIEKU bool
-
-	for _, eku := range ri.cert.ExtKeyUsage {
-		switch eku {
-		case x509.ExtKeyUsageAny:
-			hasAnyOrNoEKU = true
-		case x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageMicrosoftServerGatedCrypto, x509.ExtKeyUsageNetscapeServerGatedCrypto:
-			hasServerAuthEKU = true
-		case x509.ExtKeyUsageEmailProtection:
-			hasEmailProtectionEKU = true
-		case x509.ExtKeyUsageCodeSigning, x509.ExtKeyUsageMicrosoftKernelModeCodeSigning:
-			hasCodeSigningEKU = true
-		case x509.ExtKeyUsageTimeStamping:
-			hasTimeStampingEKU = true
-		}
-	}
-
-	for _, eku := range ri.cert.UnknownExtKeyUsage {
-		if eku.Equal(oidEKU_MicrosoftCommercialCodeSigning) {
-			hasCodeSigningEKU = true
-		} else if eku.Equal(oidEKU_BrandIndicatorforMessageIdentification) {
-			hasBIMIEKU = true
-		}
-	}
-
 	// Use the Key Identifier from the certificate's AKI extension to lookup the issuer's capabilities in the CCADB data.
-	if keyIdentifier := getBase64AKI(ri.cert.Extensions); keyIdentifier != "" {
+	if keyIdentifier := getBase64AKI(c.extensions); keyIdentifier != "" {
 		if ic := ccadb_data.GetIssuerCapabilitiesByKeyIdentifier(keyIdentifier); ic != nil {
 			// Determine the subordinate certificate profile based on the issuer's capabilities and the certificate's EKUs.
-			if hasServerAuthEKU || hasAnyOrNoEKU {
+			if eku.serverAuth || eku.anyOrNone {
 				if ic.TlsEvCapable {
 					return linter.TEVG_SUBORDINATE_TLSSERVER
 				} else if ic.TlsCapable {
 					return linter.TBR_SUBORDINATE_TLSSERVER
 				}
 			}
-			if (hasEmailProtectionEKU || hasAnyOrNoEKU) && ic.SmimeCapable {
+			if (eku.emailProtection || eku.anyOrNone) && ic.SmimeCapable {
 				return linter.SBR_SUBORDINATE_SMIME
 			}
-			if (hasCodeSigningEKU || hasAnyOrNoEKU) && ic.CodeSigningCapable {
+			if (eku.codeSigning || eku.anyOrNone) && ic.CodeSigningCapable {
 				return linter.CSBR_SUBORDINATE_CODESIGNING
 			}
-			if hasTimeStampingEKU { // The CCADB CSV data doesn't reveal timestamping capability, but the Timestamping EKU OID combined with presence in the CCADB is a strong indicator of CSBR scope.
+			if eku.timeStamping { // The CCADB CSV data doesn't reveal timestamping capability, but the Timestamping EKU OID combined with presence in the CCADB is a strong indicator of CSBR scope.
 				return linter.CSBR_SUBORDINATE_TIMESTAMPING
 			}
-			if hasBIMIEKU {
+			if eku.bimi {
 				return linter.BIMIGROUP_SUBORDINATE_BIMI
 			}
 		}
@@ -378,10 +399,10 @@ func (ri *RequestInfo) detectSubordinateCertificateProfile() linter.ProfileId {
 	return linter.RFC5280_SUBORDINATE
 }
 
-func (ri *RequestInfo) detectLeafCertificateProfile() linter.ProfileId {
+func detectLeafCertificateProfile(c *certInfo) linter.ProfileId {
 	// Determine if the certificate is a Precertificate.
 	isPrecertificate := false
-	for _, e := range ri.cert.Extensions {
+	for _, e := range c.extensions {
 		if e.Id.Equal(oidExtension_PrecertificatePoison) {
 			isPrecertificate = true
 			break
@@ -389,10 +410,10 @@ func (ri *RequestInfo) detectLeafCertificateProfile() linter.ProfileId {
 	}
 
 	// Determine if the certificate has ETSI profile characteristics.
-	isQualified, isEidasQualified, isPSD2 := getQualifiedStatementInfo(ri.cert.Extensions)
+	isQualified, isEidasQualified, isPSD2 := getQualifiedStatementInfo(c.extensions)
 
 	// Detect leaf profiles based on CABForum certificate policy OIDs.
-	for _, p := range ri.cert.PolicyIdentifiers {
+	for _, p := range c.policies {
 		// Handle TLS BR and related ETSI TLS leaf profiles.
 		if isPrecertificate {
 			if p.Equal(oidPolicy_TLSServer_TBR_DV) {
@@ -496,39 +517,11 @@ func (ri *RequestInfo) detectLeafCertificateProfile() linter.ProfileId {
 	}
 
 	// Look for common EKUs in the certificate.
-	hasAnyOrNoEKU := (len(ri.cert.ExtKeyUsage) == 0 && len(ri.cert.UnknownExtKeyUsage) == 0)
-	var hasServerAuthEKU, hasClientAuthEKU, hasEmailProtectionEKU, hasCodeSigningEKU, hasTimeStampingEKU, hasOCSPSigningEKU, hasBIMIEKU bool
-
-	for _, eku := range ri.cert.ExtKeyUsage {
-		switch eku {
-		case x509.ExtKeyUsageAny:
-			hasAnyOrNoEKU = true
-		case x509.ExtKeyUsageServerAuth, x509.ExtKeyUsageMicrosoftServerGatedCrypto, x509.ExtKeyUsageNetscapeServerGatedCrypto:
-			hasServerAuthEKU = true
-		case x509.ExtKeyUsageClientAuth:
-			hasClientAuthEKU = true
-		case x509.ExtKeyUsageEmailProtection:
-			hasEmailProtectionEKU = true
-		case x509.ExtKeyUsageCodeSigning, x509.ExtKeyUsageMicrosoftKernelModeCodeSigning:
-			hasCodeSigningEKU = true
-		case x509.ExtKeyUsageTimeStamping:
-			hasTimeStampingEKU = true
-		case x509.ExtKeyUsageOcspSigning:
-			hasOCSPSigningEKU = true
-		}
-	}
-
-	for _, eku := range ri.cert.UnknownExtKeyUsage {
-		if eku.Equal(oidEKU_MicrosoftCommercialCodeSigning) {
-			hasCodeSigningEKU = true
-		} else if eku.Equal(oidEKU_BrandIndicatorforMessageIdentification) {
-			hasBIMIEKU = true
-		}
-	}
+	eku := summarizeEKUs(c.extKeyUsages)
 
 	// Handle non-CABForum ETSI TLS leaf profiles.
-	isNaturalPerson := hasAnyNaturalPersonAttribute(ri.cert.Subject)
-	if hasServerAuthEKU {
+	isNaturalPerson := hasAnyNaturalPersonAttribute(c.subject)
+	if eku.serverAuth {
 		if isNaturalPerson {
 			if isPrecertificate {
 				if isEidasQualified {
@@ -562,10 +555,10 @@ func (ri *RequestInfo) detectLeafCertificateProfile() linter.ProfileId {
 
 	// Use the Key Identifier in the certificate's AKI extension to lookup the issuer's capabilities in the CCADB data.
 	// This is useful to determine TLS BR and EVCS scope, since older versions of those documents did not require CABForum policy OIDs.
-	if keyIdentifier := getBase64AKI(ri.cert.Extensions); keyIdentifier != "" {
+	if keyIdentifier := getBase64AKI(c.extensions); keyIdentifier != "" {
 		if ic := ccadb_data.GetIssuerCapabilitiesByKeyIdentifier(keyIdentifier); ic != nil {
 			// Determine the leaf certificate profile based on the issuer's capabilities and the certificate's EKUs.
-			if hasServerAuthEKU || hasAnyOrNoEKU {
+			if eku.serverAuth || eku.anyOrNone {
 				if ic.TlsEvCapable {
 					if isPrecertificate {
 						return linter.TEVG_LEAF_TLSSERVER_EV_PRECERTIFICATE
@@ -579,7 +572,7 @@ func (ri *RequestInfo) detectLeafCertificateProfile() linter.ProfileId {
 						} else {
 							return linter.TBR_LEAF_TLSSERVER_IV
 						}
-					} else if hasOrganizationNameAttribute(ri.cert.Subject) {
+					} else if hasOrganizationNameAttribute(c.subject) {
 						if isPrecertificate {
 							return linter.TBR_LEAF_TLSSERVER_OV_PRECERTIFICATE
 						} else {
@@ -594,21 +587,21 @@ func (ri *RequestInfo) detectLeafCertificateProfile() linter.ProfileId {
 					}
 				}
 			}
-			if hasOCSPSigningEKU && ic.TlsCapable {
+			if eku.ocspSigning && ic.TlsCapable {
 				return linter.TBR_LEAF_OCSPSIGNING
 			}
-			if (hasCodeSigningEKU || hasAnyOrNoEKU) && ic.CodeSigningCapable {
-				if hasJurisdictionCountryNameAttribute(ri.cert.Subject) {
+			if (eku.codeSigning || eku.anyOrNone) && ic.CodeSigningCapable {
+				if hasJurisdictionCountryNameAttribute(c.subject) {
 					return linter.CSBR_LEAF_CODESIGNING_EV
-				} else if hasOrganizationNameAttribute(ri.cert.Subject) {
+				} else if hasOrganizationNameAttribute(c.subject) {
 					return linter.CSBR_LEAF_CODESIGNING_OV
 				}
 			}
-			if hasTimeStampingEKU { // The CCADB CSV data doesn't reveal timestamping capability, but the Timestamping EKU OID combined with the issuer's presence in the CCADB is a strong indicator of CSBR scope.
+			if eku.timeStamping { // The CCADB CSV data doesn't reveal timestamping capability, but the Timestamping EKU OID combined with the issuer's presence in the CCADB is a strong indicator of CSBR scope.
 				return linter.CSBR_LEAF_TIMESTAMPING
 			}
-			if hasBIMIEKU {
-				if isMarkCertificate, isVerifiedMarkCertificate := hasBIMIMarkTypeAttribute(ri.cert.Subject); isMarkCertificate {
+			if eku.bimi {
+				if isMarkCertificate, isVerifiedMarkCertificate := hasBIMIMarkTypeAttribute(c.subject); isMarkCertificate {
 					if isVerifiedMarkCertificate {
 						if isPrecertificate {
 							return linter.BIMIGROUP_LEAF_VERIFIEDMARK_PRECERTIFICATE
@@ -628,27 +621,25 @@ func (ri *RequestInfo) detectLeafCertificateProfile() linter.ProfileId {
 	}
 
 	// Use the certificate's EKUs to determine RFC5280 leaf profiles.
-	if hasServerAuthEKU {
+	if eku.serverAuth {
 		return linter.RFC5280_LEAF_TLSSERVER
-	} else if hasEmailProtectionEKU {
+	} else if eku.emailProtection {
 		return linter.RFC5280_LEAF_SMIME
-	} else if hasCodeSigningEKU {
+	} else if eku.codeSigning {
 		return linter.RFC5280_LEAF_CODESIGNING
-	} else if hasTimeStampingEKU {
+	} else if eku.timeStamping {
 		return linter.RFC5280_LEAF_TIMESTAMPING
-	} else if hasOCSPSigningEKU {
+	} else if eku.ocspSigning {
 		return linter.RFC5280_LEAF_OCSPSIGNING
 	}
 
 	// Detect Document Signing leaf profiles.
-	for _, eku2 := range ri.cert.UnknownExtKeyUsage {
-		if eku2.Equal(oidEKU_DocumentSigning) || eku2.Equal(oidEKU_MicrosoftDocumentSigning) || eku2.Equal(oidEKU_AdobeAuthenticDocumentsTrust) {
-			return linter.RFC5280_LEAF_DOCUMENTSIGNING
-		}
+	if eku.documentSigning {
+		return linter.RFC5280_LEAF_DOCUMENTSIGNING
 	}
 
 	// Detect "Client Authentication only" last, since this EKU is often combined with other EKUs.
-	if hasClientAuthEKU {
+	if eku.clientAuth {
 		return linter.RFC5280_LEAF_TLSCLIENT
 	}
 

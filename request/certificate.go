@@ -2,6 +2,7 @@ package request
 
 import (
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"math/big"
 	"slices"
@@ -62,7 +63,29 @@ func (ri *RequestInfo) parseCertificateInput() (cert *x509.Certificate, err erro
 		Bytes: ri.decodedInput,
 	})
 
-	return parseCertificate(ri.decodedInput)
+	// Check that the input is a certificate before attempting to fully parse it.
+	if _, err = parseCertInfo(ri.decodedInput); err != nil {
+		return
+	} else if cert, err = parseCertificate(ri.decodedInput); err != nil {
+		err = &certificateParseError{err: err}
+	}
+	return
+}
+
+// certificateParseError reports that the input has the structure of a certificate, but zcrypto could not parse it.
+type certificateParseError struct {
+	err error
+}
+
+func (e *certificateParseError) Error() string { return e.err.Error() }
+func (e *certificateParseError) Unwrap() error { return e.err }
+
+// inputErrorMessage returns the finding to report for an error from GetInput.
+func inputErrorMessage(err error) string {
+	if cpe := (*certificateParseError)(nil); errors.As(err, &cpe) {
+		return "Unable to parse certificate: " + cpe.Error()
+	}
+	return "Unrecognised input"
 }
 
 func (ri *RequestInfo) makeDummyCertificate() (err error) {
