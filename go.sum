@@ -118,8 +118,8 @@ github.com/valyala/fasthttp v1.82.0 h1:IdQvlpDLiVMIqMmXOgEMRm+1x+JAhQB7/fknYDNOx
 github.com/valyala/fasthttp v1.82.0/go.mod h1:1Fd1Iv36qOEq3SfEmpOm2vLQu7eWyHH/ai+W/wScPbM=
 github.com/weppos/publicsuffix-go v0.50.4 h1:5I+2DJPcr6Rouaw+/YuD37rrMTT0vaRd1t9WrpGpANQ=
 github.com/weppos/publicsuffix-go v0.50.4/go.mod h1:/rOa781xBykZhHK/I3QeHo92qdDKVmKZKF7s8qAEM/4=
-github.com/zmap/zcrypto v0.0.0-20261121201429-2f4b44a7a06d h1:ie02QpHJ+pE8YSm1yTyOHqTDH4W6zXtrYteivr4Db68=
-github.com/zmap/zcrypto v0.0.0-20261121201429-2f4b44a7a06d/go.mod h1:0CUQtlW66SKJwY3Ib2eg9pgAfGO/KCX4oJepCMSwig8=
+github.com/zmap/zcrypto v0.0.0-20261211194025-ad9283931e73 h1:nypt2mA83MnbV6Sm+dKujQNVQLjBrX/NaA+bp8R3ZoI=
+github.com/zmap/zcrypto v0.0.0-20261211194025-ad9283931e73/go.mod h1:0CUQtlW66SKJwY3Ib2eg9pgAfGO/KCX4oJepCMSwig8=
 github.com/zmap/zlint/v3 v3.7.3 h1:k7MZOUjW0nhmvqvG/VtHExOREuXkcTAfee9zoNRe8Vo=
 github.com/zmap/zlint/v3 v3.7.3/go.mod h1:SJRJ3yZl8GEfvopKxx7atsTmsKGsh838dhMPzD0t3ss=
 go.uber.org/automaxprocs v1.6.0 h1:O3y2/QNTOdbF+e/dpXNNW7Rx2hZ4sTIPyybbxyNqTUs=
