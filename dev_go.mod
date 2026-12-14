@@ -17,9 +17,9 @@ require (
 	github.com/sergi/go-diff v1.4.5
 	github.com/spf13/viper v1.21.0
 	github.com/titanous/rocacheck v0.0.0-20171023193734-afe73141d399
-	github.com/valyala/fasthttp v1.82.0
+	github.com/valyala/fasthttp v1.83.0
 	github.com/zmap/zcrypto v0.0.0-20261213052429-1fa98b28a39b
-	github.com/zmap/zlint/v3 v3.7.5-0.20261213182410-6bad15bca8a6
+	github.com/zmap/zlint/v3 v3.7.5-0.20261214035000-acd3dfd2da3e
 	go.uber.org/automaxprocs v1.6.0
 	go.uber.org/zap v1.28.0
 	golang.org/x/crypto v0.61.0
