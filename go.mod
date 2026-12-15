@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/CVE-2008-0166/dwklint/v2 v2.1.0
 	github.com/cps-kit/section7 v0.1.0
-	github.com/crtsh/ccadb_data v1.20261210.235109
+	github.com/crtsh/ccadb_data v1.20261214.220525
 	github.com/crtsh/ctlint v0.0.0-20261211103000-86b36139bade
 	github.com/crtsh/ctloglists v1.20261127.113000
 	github.com/goccy/go-json v0.12.0
@@ -17,9 +17,9 @@ require (
 	github.com/sergi/go-diff v1.4.5
 	github.com/spf13/viper v1.21.0
 	github.com/titanous/rocacheck v0.0.0-20171023193734-afe73141d399
-	github.com/valyala/fasthttp v1.82.0
-	github.com/zmap/zcrypto v0.0.0-20261121201429-2f4b44a7a06d
-	github.com/zmap/zlint/v3 v3.7.3
+	github.com/valyala/fasthttp v1.83.0
+	github.com/zmap/zcrypto v0.0.0-20261213052429-1fa98b28a39b
+	github.com/zmap/zlint/v3 v3.7.4
 	go.uber.org/automaxprocs v1.6.0
 	go.uber.org/zap v1.28.0
 	golang.org/x/crypto v0.61.0
@@ -38,7 +38,7 @@ require (
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
 	github.com/google/paranoid_crypto v0.0.0-20240412095152-bbee48950419 // indirect
 	github.com/google/uuid v1.6.0 // indirect
-	github.com/klauspost/compress v1.20.5 // indirect
+	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/kroeckx/x509lint v0.0.0-20260109123110-103c92f2f1ad // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/molecule-man/go-brrr v1.3.2-0.20261101111244-7f3bd1ff320b // indirect
@@ -66,7 +66,7 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	k8s.io/klog/v2 v2.140.0 // indirect
-	modernc.org/libc v1.83.1 // indirect
+	modernc.org/libc v1.83.2 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.13.2 // indirect
 	modernc.org/sqlite v1.64.0 // indirect
