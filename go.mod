@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/CVE-2008-0166/dwklint/v2 v2.1.0
 	github.com/cps-kit/section7 v0.1.0
-	github.com/crtsh/ccadb_data v1.20261214.220525
+	github.com/crtsh/ccadb_data v1.20261215.163051
 	github.com/crtsh/ctlint v0.0.0-20261215100528-16fd99eca0e0
 	github.com/crtsh/ctloglists v1.20261127.113000
 	github.com/goccy/go-json v0.12.0
@@ -22,7 +22,7 @@ require (
 	github.com/zmap/zlint/v3 v3.7.4
 	go.uber.org/automaxprocs v1.6.0
 	go.uber.org/zap v1.28.0
-	golang.org/x/crypto v0.61.0
+	golang.org/x/crypto v0.62.0
 )
 
 require (
