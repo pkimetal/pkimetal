@@ -205,7 +205,7 @@ func TestMTCCertificate_AutodetectAndConvert(t *testing.T) {
 	if err = ri.convertMTCCertificate(); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	wantTBS, err := tbsconv.FromMTC(mtc, false)
+	wantTBS, err := tbsconv.MTCToLintableTBSCertificate(mtc, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -261,10 +261,7 @@ func TestMTC_AutodetectFallsBackToDV(t *testing.T) {
 		t.Errorf("/lintcert: got profile %q, want tbr_leaf_tlsserver_dv_mtc", linter.AllProfiles[ri.profileId].Name)
 	}
 
-	entry, err := tbsconv.ToTBSCertificateLogEntry(cert.RawTBSCertificate)
-	if err != nil {
-		t.Fatal(err)
-	}
+	entry := makeLogEntry(t, der)
 	ri = RequestInfo{endpoint: ENDPOINT_LINTTBSCERTENTRY}
 	if err = ri.GetInput(newPostCtx("application/octet-stream", entry)); err != nil {
 		t.Fatal(err)

@@ -94,15 +94,13 @@ func TestGetInput_Errors(t *testing.T) {
 }
 
 func TestGetInput_TBSCertLogEntry(t *testing.T) {
-	cert, err := x509.ParseCertificate(testcaseDER(t, "tls_ov_certificate.crt"))
+	der := testcaseDER(t, "tls_ov_certificate.crt")
+	cert, err := x509.ParseCertificate(der)
 	if err != nil {
 		t.Fatal(err)
 	}
-	entry, err := tbsconv.ToTBSCertificateLogEntry(cert.RawTBSCertificate)
-	if err != nil {
-		t.Fatal(err)
-	}
-	wantTBS, err := tbsconv.ToTBSCertificate(entry)
+	entry := makeLogEntry(t, der)
+	wantTBS, err := tbsconv.TBSCertificateLogEntryToLintableTBSCertificate(entry)
 	if err != nil {
 		t.Fatal(err)
 	}
