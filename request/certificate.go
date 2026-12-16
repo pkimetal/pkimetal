@@ -42,7 +42,7 @@ func (ri *RequestInfo) parseCertificateInput() (cert *x509.Certificate, err erro
 	case ENDPOINT_LINTTBSCERTENTRY:
 		// Retain the TBSCertificateLogEntry for the linters that natively support MTCs, and convert it to a TBSCertificate for the other linters.
 		ri.mtcForm, ri.mtcInput = linter.MTCFORM_TBSCERTENTRY, ri.decodedInput
-		if ri.decodedInput, err = tbsconv.ToTBSCertificate(ri.mtcInput); err != nil {
+		if ri.decodedInput, err = tbsconv.TBSCertificateLogEntryToLintableTBSCertificate(ri.mtcInput); err != nil {
 			return
 		}
 		fallthrough
@@ -120,7 +120,7 @@ func (ri *RequestInfo) convertMTCCertificate() (err error) {
 }
 
 func convertMTC(mtc []byte, preservePQCKeys bool) (der []byte, cert *x509.Certificate, err error) {
-	if der, err = tbsconv.FromMTC(mtc, preservePQCKeys); err != nil {
+	if der, err = tbsconv.MTCToLintableTBSCertificate(mtc, preservePQCKeys); err != nil {
 		return
 	} else if der, err = dummySignTBSCertificate(der); err != nil {
 		return

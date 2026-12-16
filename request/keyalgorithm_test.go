@@ -8,7 +8,6 @@ import (
 
 	"github.com/pkimetal/pkimetal/linter"
 
-	"github.com/mtc-kit/tbsconv"
 	"github.com/zmap/zcrypto/x509"
 	"golang.org/x/crypto/cryptobyte"
 	cryptobyte_asn1 "golang.org/x/crypto/cryptobyte/asn1"
@@ -88,26 +87,11 @@ func TestConvertMTCCertificate_KeepsMLDSAKeyInRealKeyVersion(t *testing.T) {
 }
 
 func TestLogEntryMLDSAAlgorithmName(t *testing.T) {
-	der := withSPKI(t, testcaseDER(t, "tls_ov_certificate.crt"), mldsa44SPKI())
-	var cert, tbs cryptobyte.String
-	input := cryptobyte.String(der)
-	if !input.ReadASN1(&cert, cryptobyte_asn1.SEQUENCE) || !cert.ReadASN1Element(&tbs, cryptobyte_asn1.SEQUENCE) {
-		t.Fatal("failed to parse certificate")
-	}
-	entry, err := tbsconv.ToTBSCertificateLogEntry(tbs)
-	if err != nil {
-		t.Fatal(err)
-	}
+	entry := makeLogEntry(t, withSPKI(t, testcaseDER(t, "tls_ov_certificate.crt"), mldsa44SPKI()))
 	if got := logEntryMLDSAAlgorithmName(entry); got != "ML-DSA-44" {
 		t.Errorf("got %q, want ML-DSA-44", got)
 	}
-	classic, err := x509.ParseCertificate(testcaseDER(t, "tls_ov_certificate.crt"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if entry, err = tbsconv.ToTBSCertificateLogEntry(classic.RawTBSCertificate); err != nil {
-		t.Fatal(err)
-	}
+	entry = makeLogEntry(t, testcaseDER(t, "tls_ov_certificate.crt"))
 	if got := logEntryMLDSAAlgorithmName(entry); got != "" {
 		t.Errorf("got %q for a classic key, want \"\"", got)
 	}
