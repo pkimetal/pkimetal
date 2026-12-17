@@ -5,13 +5,13 @@ go 1.27.5
 require (
 	github.com/CVE-2008-0166/dwklint/v2 v2.1.0
 	github.com/cps-kit/section7 v0.1.0
-	github.com/crtsh/ccadb_data v1.20261216.184525
+	github.com/crtsh/ccadb_data v1.20261217.4755
 	github.com/crtsh/ctlint v0.0.0-20261215100528-16fd99eca0e0
 	github.com/crtsh/ctloglists v1.20261127.113000
 	github.com/goccy/go-json v0.12.0
 	github.com/google/certificate-transparency-go v1.5.0
 	github.com/mtc-kit/mtclint v0.0.0-20261207153812-ebb12aee06c1
-	github.com/mtc-kit/tbsconv v0.0.0-20261210140802-8e5a45dbc141
+	github.com/mtc-kit/tbsconv v0.0.0-20261216220916-48203953f4d6
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
 	github.com/sergi/go-diff v1.4.5
