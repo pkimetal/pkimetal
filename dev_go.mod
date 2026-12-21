@@ -17,8 +17,8 @@ require (
 	github.com/sergi/go-diff v1.4.5
 	github.com/spf13/viper v1.21.0
 	github.com/titanous/rocacheck v0.0.0-20171023193734-afe73141d399
-	github.com/valyala/fasthttp v1.83.0
-	github.com/zmap/zcrypto v0.0.0-20261213052429-1fa98b28a39b
+	github.com/valyala/fasthttp v1.84.0
+	github.com/zmap/zcrypto v0.0.0-20261221032045-2976ca565917
 	github.com/zmap/zlint/v3 v3.7.5-0.20261214035000-acd3dfd2da3e
 	go.uber.org/automaxprocs v1.6.0
 	go.uber.org/zap v1.28.0
@@ -57,7 +57,7 @@ require (
 	github.com/spf13/pflag v1.1.0 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect
 	github.com/valyala/bytebufferpool v1.0.0 // indirect
-	github.com/weppos/publicsuffix-go v0.50.4 // indirect
+	github.com/weppos/publicsuffix-go v0.50.5-0.20261219100423-ba5e096c09bd // indirect
 	go.uber.org/multierr v1.11.0 // indirect
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/net v0.65.0 // indirect
