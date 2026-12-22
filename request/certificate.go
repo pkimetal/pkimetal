@@ -1,6 +1,7 @@
 package request
 
 import (
+	"cmp"
 	"encoding/pem"
 	"fmt"
 	"math/big"
@@ -144,31 +145,72 @@ func (ri *RequestInfo) mtcB64Input() string {
 }
 
 // convertMTCCertificate converts a Merkle Tree Certificate to a dummy-signed certificate, if an MTC profile is selected for /lintcert, so that the linters that do not natively support MTCs are not affected by the MTC-specific issuer, serial number, signature algorithm and signature (and, for an ML-DSA key, subject public key).  For an ML-DSA key, a second certificate that keeps the key is also produced, for the linters that can use it.
-func (ri *RequestInfo) convertMTCCertificate() (err error) {
+//
+// If zcrypto cannot parse the converted certificate, the converted versions are still kept for the linters that parse the input themselves, and (as for a classic certificate) a version with a dummy key is produced if that is enough for zcrypto to parse it.
+func (ri *RequestInfo) convertMTCCertificate() error {
 	if ri.endpoint != ENDPOINT_LINTCERT || !slices.Contains(linter.MtcCertificateProfileIDs, ri.profileId) {
 		return nil
 	}
 
+	c, err := ri.getCertInfo()
+	if err != nil {
+		return err
+	}
+	isMLDSA := mldsaAlgorithmName(c.rawSubjectPublicKey) != ""
+
+	// The versions of the MTC itself that GetInput produced are replaced by versions of the converted certificate.
 	ri.mtcForm, ri.mtcInput, ri.mtcCert = linter.MTCFORM_CERTIFICATE, ri.decodedInput, ri.cert
-	if ri.decodedInput, ri.cert, err = convertMTC(ri.mtcInput, false); err != nil {
+	ri.parseFailure, ri.dummyKeyInput, ri.dummyKeyCert = linter.PARSE_OK, nil, nil
+
+	var parseErr, realKeyParseErr error
+	if ri.decodedInput, ri.cert, parseErr, err = convertMTC(ri.mtcInput, false, false); err != nil {
 		return err
 	}
 	ri.b64Input = pem.EncodeToMemory(&pem.Block{
 		Type:  "CERTIFICATE",
 		Bytes: ri.decodedInput,
 	})
-	if mldsaAlgorithmName(ri.mtcCert.RawSubjectPublicKeyInfo) != "" {
-		ri.realKeyInput, ri.realKeyCert, err = convertMTC(ri.mtcInput, true)
+	realKeyParseErr = parseErr // For a classic key, that version keeps the real key.
+	if isMLDSA {
+		if ri.realKeyInput, ri.realKeyCert, realKeyParseErr, err = convertMTC(ri.mtcInput, true, false); err != nil {
+			return err
+		}
 	}
-	return err
+
+	// Determine whether zcrypto could not parse the converted certificate only because of its subject public key.
+	switch {
+	case realKeyParseErr == nil:
+	case isMLDSA && parseErr == nil: // The ML-DSA key has already been replaced by a dummy key.
+		ri.parseFailure = linter.PARSE_KEY_ONLY
+	default:
+		ri.parseFailure = linter.PARSE_OTHER
+		if !isMLDSA {
+			if der, cert, dummyKeyParseErr, err := convertMTC(ri.mtcInput, false, true); err == nil && dummyKeyParseErr == nil {
+				ri.parseFailure, ri.dummyKeyInput, ri.dummyKeyCert = linter.PARSE_KEY_ONLY, der, cert
+			}
+		}
+	}
+
+	// zcrypto's error for the MTC as submitted is reported, if there is one.
+	if ri.parseError == nil {
+		ri.parseError = cmp.Or(realKeyParseErr, parseErr)
+	}
+	return nil
 }
 
-func convertMTC(mtc []byte, preservePQCKeys bool) (der []byte, cert *x509.Certificate, err error) {
-	if der, err = tbsconv.MTCToLintableTBSCertificate(mtc, preservePQCKeys); err != nil {
+// convertMTC converts an MTC to a dummy-signed certificate, optionally with a dummy subject public key, and parses it.  err reports a failure to convert the MTC; parseErr reports that zcrypto could not parse the result.
+func convertMTC(mtc []byte, preservePQCKeys, dummyKey bool) (der []byte, cert *x509.Certificate, parseErr, err error) {
+	var tbs []byte
+	if tbs, err = tbsconv.MTCToLintableTBSCertificate(mtc, preservePQCKeys); err != nil {
 		return
-	} else if der, err = dummySignTBSCertificate(der); err != nil {
+	} else if dummyKey {
+		if tbs, err = tbsconv.TBSCertificateToDummyKeyTBSCertificate(tbs); err != nil {
+			return
+		}
+	}
+	if der, err = dummySignTBSCertificate(tbs); err != nil {
 		return
 	}
-	cert, err = parseCertificate(der)
+	cert, parseErr = parseCertificate(der)
 	return
 }

@@ -49,6 +49,18 @@ type nameAttribute struct {
 	value string // Empty if the value is not a string.
 }
 
+// getCertInfo returns the parts of the certificate input that are parsed without zcrypto, parsing them if GetInput has not already done so.
+func (ri *RequestInfo) getCertInfo() (*certInfo, error) {
+	if ri.certInfo == nil {
+		c, err := parseCertInfo(ri.decodedInput)
+		if err != nil {
+			return nil, err
+		}
+		ri.certInfo = c
+	}
+	return ri.certInfo, nil
+}
+
 // parseCertInfo parses the parts of a DER certificate that profile autodetection uses.  Only the Certificate and TBSCertificate structure (up to and including the subjectPublicKeyInfo) must be well-formed; the subject public key itself is not parsed, and any other field, name attribute or extension that cannot be parsed is treated as absent.  This allows autodetection to work for certificates that zcrypto cannot parse, and it determines whether the input is a certificate at all.
 func parseCertInfo(der []byte) (*certInfo, error) {
 	input := cryptobyte.String(der)

@@ -426,3 +426,92 @@ func TestGetProfile_GeneratedHierarchy(t *testing.T) {
 		})
 	}
 }
+
+// rsaSPKIWithNegativeModulus returns a DER rsaEncryption SubjectPublicKeyInfo whose modulus is -1, which zcrypto rejects.
+func rsaSPKIWithNegativeModulus() []byte {
+	return []byte{0x30, 0x1a, 0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00, 0x03, 0x09, 0x00, 0x30, 0x06, 0x02, 0x01, 0xff, 0x02, 0x01, 0x03}
+}
+
+func TestUnparseableMTC(t *testing.T) {
+	valid := testcaseDER(t, "tls_ov_certificate.crt")
+	// Linters with the same capabilities as mtclint, pkilint, badkeys, zlint and rocacheck.
+	var (
+		nativeMTC        = &linter.Linter{Name: "mtclint", NativeMTCForms: linter.MTCFORM_CERTIFICATE | linter.MTCFORM_TBSCERTENTRY, NoConvertedMTCs: true, ParsesMLDSAKeys: true}
+		rawInput         = &linter.Linter{Name: "pkilint"}
+		rawKeyChecker    = &linter.Linter{Name: "badkeys", ParsesMLDSAKeys: true, KeyPolicyAgnostic: true, RequiresRealKey: true}
+		parsedCert       = &linter.Linter{Name: "zlint", UsesParsedCert: true}
+		parsedKeyChecker = &linter.Linter{Name: "rocacheck", UsesParsedCert: true, KeyPolicyAgnostic: true, RequiresRealKey: true}
+	)
+	type want map[*linter.Linter]linter.InputVariant
+	for _, tc := range []struct {
+		name        string
+		endpoint    Endpoint
+		input       []byte
+		wantProfile string
+		wantFailure linter.CertParseFailure
+		wantError   string
+		want        want
+	}{
+		{"MTC with ML-DSA-44 key too short", ENDPOINT_LINTCERT, makeMTC(t, withSPKI(t, valid, mldsa44SPKIWithKeyLength(1311))),
+			"tbr_leaf_tlsserver_ov_mtc", linter.PARSE_KEY_ONLY, "x509: failed to unmarshal MLDSA44 public key",
+			want{nativeMTC: linter.INPUT_ORIGINAL, rawInput: linter.INPUT_DUMMYKEY, rawKeyChecker: linter.INPUT_REALKEY, parsedCert: linter.INPUT_DUMMYKEY, parsedKeyChecker: linter.INPUT_NONE}},
+		{"MTC with ML-DSA-44 key with NULL parameters", ENDPOINT_LINTCERT, makeMTC(t, withSPKI(t, valid, withNULLParameters(t, mldsa44SPKIWithKeyLength(1312)))),
+			"tbr_leaf_tlsserver_ov_mtc", linter.PARSE_KEY_ONLY, "x509: invalid MLDSA44 public key parameters",
+			want{nativeMTC: linter.INPUT_ORIGINAL, rawInput: linter.INPUT_DUMMYKEY, rawKeyChecker: linter.INPUT_REALKEY, parsedCert: linter.INPUT_DUMMYKEY, parsedKeyChecker: linter.INPUT_NONE}},
+		{"MTC with malformed RSA key", ENDPOINT_LINTCERT, makeMTC(t, withSPKI(t, valid, rsaSPKIWithNegativeModulus())),
+			"tbr_leaf_tlsserver_ov_mtc", linter.PARSE_KEY_ONLY, "x509: RSA modulus is not a positive number",
+			want{nativeMTC: linter.INPUT_ORIGINAL, rawInput: linter.INPUT_REALKEY, rawKeyChecker: linter.INPUT_REALKEY, parsedCert: linter.INPUT_DUMMYKEY, parsedKeyChecker: linter.INPUT_NONE}},
+		{"MTC with invalid SAN", ENDPOINT_LINTCERT, makeMTC(t, certificateWithInvalidSAN(t)),
+			"tbr_leaf_tlsserver_dv_mtc", linter.PARSE_OTHER, "x509: certificate contained IP address of length 3",
+			want{nativeMTC: linter.INPUT_ORIGINAL, rawInput: linter.INPUT_REALKEY, rawKeyChecker: linter.INPUT_REALKEY, parsedCert: linter.INPUT_NONE, parsedKeyChecker: linter.INPUT_NONE}},
+		{"TBSCertificateLogEntry with invalid SAN", ENDPOINT_LINTTBSCERTENTRY, makeLogEntry(t, certificateWithInvalidSAN(t)),
+			"tbr_leaf_tlsserver_dv_tbscertentry", linter.PARSE_OTHER, "x509: certificate contained IP address of length 3",
+			want{nativeMTC: linter.INPUT_ORIGINAL, rawInput: linter.INPUT_DUMMYKEY, rawKeyChecker: linter.INPUT_NONE, parsedCert: linter.INPUT_NONE, parsedKeyChecker: linter.INPUT_NONE}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			contentType := "application/pkix-cert"
+			if tc.endpoint == ENDPOINT_LINTTBSCERTENTRY {
+				contentType = "application/octet-stream"
+			}
+			ri := RequestInfo{endpoint: tc.endpoint}
+			if err := ri.GetInput(newPostCtx(contentType, tc.input)); err != nil {
+				t.Fatalf("GetInput: %v", err)
+			}
+			if !ri.GetProfile("") || linter.AllProfiles[ri.profileId].Name != tc.wantProfile {
+				t.Fatalf("got profile %q, want %q", linter.AllProfiles[ri.profileId].Name, tc.wantProfile)
+			}
+			if err := ri.convertMTCCertificate(); err != nil {
+				t.Fatalf("convertMTCCertificate: %v", err)
+			}
+			if ri.parseFailure != tc.wantFailure || ri.parseError == nil || ri.parseError.Error() != tc.wantError {
+				t.Fatalf("got failure=%d, error=%v; want failure=%d, error=%q", ri.parseFailure, ri.parseError, tc.wantFailure, tc.wantError)
+			}
+
+			in := linter.RequestInput{ProfileId: ri.profileId, MTCForm: ri.mtcForm, KeyIsMLDSA: ri.inputMLDSAAlgorithmName() != "", ParseFailure: ri.parseFailure}
+			variants := ri.inputVariants(linter.LintingRequest{DecodedInput: ri.decodedInput, Cert: ri.cert, ProfileId: ri.profileId})
+			for l, wantVariant := range tc.want {
+				variant, _ := selectInput(l, in, variants)
+				if variant != wantVariant {
+					t.Errorf("%s: got variant %d, want %d", l.Name, variant, wantVariant)
+					continue
+				} else if variant == linter.INPUT_NONE {
+					continue
+				}
+				req := variants[variant]
+				// Only the native MTC linter is sent the input as submitted.
+				if isOriginal := bytes.Equal(req.DecodedInput, tc.input); isOriginal != (variant == linter.INPUT_ORIGINAL) {
+					t.Errorf("%s: sent the original input = %t", l.Name, isOriginal)
+				}
+				if l.UsesParsedCert {
+					// A zcrypto-parsed certificate is sent, which is the converted certificate with a dummy key (not GetInput's dummy-key copy of the MTC itself).
+					if req.Cert == nil || !bytes.Equal(req.Cert.Raw, req.DecodedInput) {
+						t.Fatalf("%s: expected a zcrypto-parsed certificate", l.Name)
+					}
+					if req.Cert.SignatureAlgorithmOID.Equal(oidAlgorithm_mtcProof) || mldsaAlgorithmName(req.Cert.RawSubjectPublicKeyInfo) != "" {
+						t.Errorf("%s: expected the converted certificate with a dummy key", l.Name)
+					}
+				}
+			}
+		})
+	}
+}

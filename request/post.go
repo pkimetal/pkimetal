@@ -101,9 +101,6 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 			errorMessage = "Unrecognised profile"
 		} else if !ri.ProfileMatchesEndpoint() {
 			errorMessage = "Profile not applicable to this endpoint"
-		} else if ri.parseError != nil && slices.Contains(linter.MtcProfileIDs, ri.profileId) {
-			// Linting a Merkle Tree Certificate (or TBSCertificateLogEntry) that zcrypto cannot parse is not supported.
-			errorMessage = "Unable to parse certificate: " + ri.parseError.Error()
 		} else if err = ri.convertMTCCertificate(); err != nil {
 			errorMessage = "Unable to convert Merkle Tree Certificate"
 		} else if ri.minimumSeverity, ok = linter.Severity[paramS(fhctx, "severity")]; !ok {

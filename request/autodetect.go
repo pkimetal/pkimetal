@@ -250,11 +250,7 @@ func (ri *RequestInfo) GetProfile(profileName string) bool {
 		case ENDPOINT_LINTOCSP, ENDPOINT_LINTTBSOCSP:
 			ri.profileId = linter.RFC6960_OCSPRESPONSE
 		case ENDPOINT_LINTCERT, ENDPOINT_LINTTBSCERT, ENDPOINT_LINTTBSCERTENTRY:
-			c := ri.certInfo
-			var err error
-			if c == nil {
-				c, err = parseCertInfo(ri.decodedInput)
-			}
+			c, err := ri.getCertInfo()
 			if err != nil { // Unreachable via GetInput, which has already checked that the input is a certificate.
 				ri.profileId = linter.RFC5280_LEAF
 				break

@@ -87,7 +87,9 @@ pkimetal parses each certificate input with [zcrypto](https://github.com/zmap/zc
 - If zcrypto can parse the certificate once its subject public key is replaced by a dummy key, the linters that need zcrypto's parsed certificate (zlint, ctlint and ftfy) are sent that version, in which only the subject public key (and a `subjectKeyIdentifier` computed from it) differs. Linters that check the key itself (pwnedkeys and rocacheck) are not used.
 - Otherwise, none of the linters that need zcrypto's parsed certificate are used.
 
-Linting a Merkle Tree Certificate or `TBSCertificateLogEntry` that zcrypto cannot parse is not supported: the request fails with a fatal `Unable to parse certificate: <reason>` finding. Input that does not have the structure of a certificate is reported as `Unrecognised input`.
+For a Merkle Tree Certificate or `TBSCertificateLogEntry`, linters that natively support it (e.g. mtclint) are sent the original input, and the other linters are sent the certificate that it is converted to, so the rules above apply to that converted certificate. Since conversion replaces an ML-DSA key with a dummy key anyway, a malformed ML-DSA key does not prevent zlint, ctlint and ftfy from linting the converted certificate. The `Unable to parse certificate` finding reports zcrypto's error for the input as submitted, even if the converted certificate can be parsed.
+
+Input that does not have the structure of a certificate is reported as `Unrecognised input`.
 
 Linter workers that encounter an unexpected error whilst linting an input report it as a fatal finding (e.g. `F: Exception: ...`) from that linter and continue serving subsequent requests.
 
