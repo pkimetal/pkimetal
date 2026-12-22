@@ -67,6 +67,8 @@ func (ri *RequestInfo) inputMLDSAAlgorithmName() string {
 		return mldsaAlgorithmName(ri.mtcCert.RawSubjectPublicKeyInfo)
 	case ri.cert != nil:
 		return mldsaAlgorithmName(ri.cert.RawSubjectPublicKeyInfo)
+	case ri.certInfo != nil:
+		return mldsaAlgorithmName(ri.certInfo.rawSubjectPublicKey)
 	}
 	return ""
 }

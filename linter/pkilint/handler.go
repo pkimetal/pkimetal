@@ -42,6 +42,7 @@ func init() {
 		ParsesMLDSAKeys:   false,
 		KeyPolicyAgnostic: false,
 		RequiresRealKey:   false,
+		UsesParsedCert:    false,
 		NumInstances:      config.Config.Linter.Pkilint.NumProcesses,
 		ReadySignal:       linter.PKIMETAL_READY,
 		Interface:         func() linter.LinterInterface { return &Pkilint{} },

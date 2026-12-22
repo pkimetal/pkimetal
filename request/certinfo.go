@@ -25,8 +25,11 @@ const (
 	tagBMPString     = cbasn1.Tag(30)
 )
 
-// certInfo holds the parts of a certificate that profile autodetection uses.
+// certInfo holds the parts of a certificate that profile autodetection uses, and the raw fields needed to replace its subject public key.
 type certInfo struct {
+	rawTBSCertificate     []byte
+	rawSignature          []byte                // The signatureAlgorithm and signatureValue fields of the Certificate.
+	rawSubjectPublicKey   []byte                // The subjectPublicKeyInfo.
 	version               int                   // 1, 2 or 3.
 	signatureAlgorithm    asn1.ObjectIdentifier // From the TBSCertificate.
 	rawIssuer             []byte
@@ -49,16 +52,23 @@ type nameAttribute struct {
 // parseCertInfo parses the parts of a DER certificate that profile autodetection uses.  Only the Certificate and TBSCertificate structure (up to and including the subjectPublicKeyInfo) must be well-formed; the subject public key itself is not parsed, and any other field, name attribute or extension that cannot be parsed is treated as absent.  This allows autodetection to work for certificates that zcrypto cannot parse, and it determines whether the input is a certificate at all.
 func parseCertInfo(der []byte) (*certInfo, error) {
 	input := cryptobyte.String(der)
-	var cert, tbs cryptobyte.String
+	var cert, rawTBS, tbs cryptobyte.String
 	if !input.ReadASN1(&cert, cbasn1.SEQUENCE) || !input.Empty() ||
-		!cert.ReadASN1(&tbs, cbasn1.SEQUENCE) ||
-		!cert.SkipASN1(cbasn1.SEQUENCE) || // signatureAlgorithm
+		!cert.ReadASN1Element(&rawTBS, cbasn1.SEQUENCE) {
+		return nil, errors.New("not a Certificate")
+	}
+	rawSignature := cert
+	if !cert.SkipASN1(cbasn1.SEQUENCE) || // signatureAlgorithm
 		!cert.SkipASN1(cbasn1.BIT_STRING) || // signatureValue
 		!cert.Empty() {
 		return nil, errors.New("not a Certificate")
 	}
 
-	c := certInfo{version: 1}
+	c := certInfo{rawTBSCertificate: rawTBS, rawSignature: rawSignature, version: 1}
+	tbs = rawTBS
+	if !tbs.ReadASN1(&tbs, cbasn1.SEQUENCE) {
+		return nil, errors.New("not a TBSCertificate")
+	}
 	var version, sigAlg cryptobyte.String
 	var hasVersion bool
 	if !tbs.ReadOptionalASN1(&version, &hasVersion, cbasn1.Tag(0).Constructed().ContextSpecific()) ||
@@ -67,7 +77,7 @@ func parseCertInfo(der []byte) (*certInfo, error) {
 		!tbs.ReadASN1Element((*cryptobyte.String)(&c.rawIssuer), cbasn1.SEQUENCE) ||
 		!tbs.SkipASN1(cbasn1.SEQUENCE) || // validity
 		!tbs.ReadASN1Element((*cryptobyte.String)(&c.rawSubject), cbasn1.SEQUENCE) ||
-		!tbs.SkipASN1(cbasn1.SEQUENCE) { // subjectPublicKeyInfo
+		!tbs.ReadASN1Element((*cryptobyte.String)(&c.rawSubjectPublicKey), cbasn1.SEQUENCE) {
 		return nil, errors.New("not a TBSCertificate")
 	}
 

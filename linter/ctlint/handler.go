@@ -50,6 +50,7 @@ func init() {
 		ParsesMLDSAKeys:   false,
 		KeyPolicyAgnostic: false,
 		RequiresRealKey:   false,
+		UsesParsedCert:    true,
 		Interface:         func() linter.LinterInterface { return &Ctlint{} },
 	}).Register()
 }

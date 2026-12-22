@@ -22,6 +22,8 @@ func TestSelectInput(t *testing.T) {
 		nativeMTC        = &Linter{NativeMTCForms: MTCFORM_CERTIFICATE | MTCFORM_TBSCERTENTRY}
 		nativeMTCOnly    = &Linter{NativeMTCForms: MTCFORM_CERTIFICATE, NoConvertedMTCs: true}
 		nativeMLDSA      = &Linter{NativeMTCForms: MTCFORM_CERTIFICATE, ParsesMLDSAKeys: true}
+		parsedCert       = &Linter{UsesParsedCert: true}
+		parsedKeyChecker = &Linter{UsesParsedCert: true, KeyPolicyAgnostic: true, RequiresRealKey: true}
 	)
 	const cannotParse, notPermitted = "cannot parse ML-DSA public keys", "ML-DSA public keys are not permitted by the base profile"
 	mtc := func(mldsa bool) RequestInput {
@@ -30,6 +32,9 @@ func TestSelectInput(t *testing.T) {
 	entry := RequestInput{ProfileId: TBR_LEAF_TLSSERVER_DV_TBSCERTENTRY, MTCForm: MTCFORM_TBSCERTENTRY, KeyIsMLDSA: true}
 	classic := func(mldsa bool) RequestInput {
 		return RequestInput{ProfileId: RFC5280_LEAF, KeyIsMLDSA: mldsa}
+	}
+	unparsed := func(failure CertParseFailure, mldsa bool) RequestInput {
+		return RequestInput{ProfileId: RFC5280_LEAF, KeyIsMLDSA: mldsa, ParseFailure: failure}
 	}
 
 	cases := []struct {
@@ -56,6 +61,15 @@ func TestSelectInput(t *testing.T) {
 		{"classic linter, classic certificate, ML-DSA key", classicLinter, classic(true), INPUT_ORIGINAL, ""},
 		{"key checker, classic certificate, classic key", keyChecker, classic(false), INPUT_ORIGINAL, ""},
 		{"key checker, classic certificate, ML-DSA key", keyChecker, classic(true), INPUT_NONE, cannotParse},
+		{"classic linter, unparseable key", classicLinter, unparsed(PARSE_KEY_ONLY, true), INPUT_ORIGINAL, ""},
+		{"key checker, unparseable classic key", keyChecker, unparsed(PARSE_KEY_ONLY, false), INPUT_ORIGINAL, ""},
+		{"key checker, unparseable ML-DSA key", keyChecker, unparsed(PARSE_KEY_ONLY, true), INPUT_NONE, cannotParse},
+		{"ML-DSA key checker, unparseable ML-DSA key", mldsaKeyChecker, unparsed(PARSE_KEY_ONLY, true), INPUT_ORIGINAL, ""},
+		{"parsed-certificate linter, unparseable key", parsedCert, unparsed(PARSE_KEY_ONLY, true), INPUT_DUMMYKEY, ""},
+		{"parsed-certificate key checker, unparseable key", parsedKeyChecker, unparsed(PARSE_KEY_ONLY, false), INPUT_NONE, CertificateNotParsed},
+		{"classic linter, unparseable certificate", classicLinter, unparsed(PARSE_OTHER, false), INPUT_ORIGINAL, ""},
+		{"parsed-certificate linter, unparseable certificate", parsedCert, unparsed(PARSE_OTHER, false), INPUT_NONE, CertificateNotParsed},
+		{"parsed-certificate linter, parseable certificate", parsedCert, classic(false), INPUT_ORIGINAL, ""},
 	}
 	for _, c := range cases {
 		if got, reason := c.l.SelectInput(c.in); got != c.want || reason != c.wantReason {

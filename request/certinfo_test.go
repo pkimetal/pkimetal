@@ -9,7 +9,6 @@ import (
 	stdpkix "crypto/x509/pkix"
 	stdasn1 "encoding/asn1"
 	"encoding/pem"
-	"errors"
 	"math/big"
 	"os"
 	"path/filepath"
@@ -227,29 +226,176 @@ func mldsa44SPKIWithKeyLength(n int) []byte {
 	return b.BytesOrPanic()
 }
 
-// Regression test for https://github.com/pkimetal/pkimetal/issues/2264.
-func TestGetInput_MalformedSubjectPublicKey(t *testing.T) {
-	valid := testcaseDER(t, "tls_ov_certificate.crt")
-	malformed := withSPKI(t, valid, mldsa44SPKIWithKeyLength(1311))
+// withNULLParameters returns a copy of a DER SubjectPublicKeyInfo whose AlgorithmIdentifier has NULL parameters.
+func withNULLParameters(t *testing.T, spki []byte) []byte {
+	t.Helper()
+	input := cryptobyte.String(spki)
+	var body, algorithm, key cryptobyte.String
+	var oid stdasn1.ObjectIdentifier
+	if !input.ReadASN1(&body, cryptobyte_asn1.SEQUENCE) || !body.ReadASN1(&algorithm, cryptobyte_asn1.SEQUENCE) ||
+		!algorithm.ReadASN1ObjectIdentifier(&oid) || !body.ReadASN1Element(&key, cryptobyte_asn1.BIT_STRING) {
+		t.Fatal("failed to parse SubjectPublicKeyInfo")
+	}
+	var b cryptobyte.Builder
+	b.AddASN1(cryptobyte_asn1.SEQUENCE, func(b *cryptobyte.Builder) {
+		b.AddASN1(cryptobyte_asn1.SEQUENCE, func(b *cryptobyte.Builder) {
+			b.AddASN1ObjectIdentifier(oid)
+			b.AddASN1NULL()
+		})
+		b.AddBytes(key)
+	})
+	return b.BytesOrPanic()
+}
 
-	ri := RequestInfo{endpoint: ENDPOINT_LINTCERT}
-	err := ri.GetInput(newPostCtx("application/pkix-cert", malformed))
-	if want := "Unable to parse certificate: x509: failed to unmarshal MLDSA44 public key"; err == nil || inputErrorMessage(err) != want {
-		t.Errorf("got %v (%q), want %q", err, inputErrorMessage(err), want)
+// certificateWithInvalidSAN returns a self-signed certificate that zcrypto cannot parse, because its SAN contains a 3-octet IP address.
+func certificateWithInvalidSAN(t *testing.T) []byte {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	template := &stdx509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: stdpkix.Name{CommonName: "Invalid SAN"}, NotBefore: time.Now(), NotAfter: time.Now().Add(time.Hour),
+		ExtraExtensions: []stdpkix.Extension{{Id: stdasn1.ObjectIdentifier{2, 5, 29, 17}, Value: []byte{0x30, 0x05, 0x87, 0x03, 0x01, 0x02, 0x03}}},
+	}
+	der, err := stdx509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return der
+}
+
+// Regression test for https://github.com/pkimetal/pkimetal/issues/2264.
+func TestGetInput_UnparseableCertificate(t *testing.T) {
+	valid := testcaseDER(t, "tls_ov_certificate.crt")
+	validCert, err := x509.ParseCertificate(valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mldsa44 := mldsa44SPKIWithKeyLength(1312)
+	for _, tc := range []struct {
+		name        string
+		der         []byte
+		wantFailure linter.CertParseFailure
+		wantError   string
+		wantProfile string
+	}{
+		{"ML-DSA-44 key too short", withSPKI(t, valid, mldsa44SPKIWithKeyLength(1311)), linter.PARSE_KEY_ONLY, "x509: failed to unmarshal MLDSA44 public key", "tbr_leaf_tlsserver_ov"},
+		{"ML-DSA-44 key too long", withSPKI(t, valid, mldsa44SPKIWithKeyLength(1313)), linter.PARSE_KEY_ONLY, "x509: failed to unmarshal MLDSA44 public key", "tbr_leaf_tlsserver_ov"},
+		{"ML-DSA-65 key under the ML-DSA-44 OID", withSPKI(t, valid, mldsa44SPKIWithKeyLength(1952)), linter.PARSE_KEY_ONLY, "x509: failed to unmarshal MLDSA44 public key", "tbr_leaf_tlsserver_ov"},
+		{"ML-DSA-44 key with NULL parameters", withSPKI(t, valid, withNULLParameters(t, mldsa44)), linter.PARSE_KEY_ONLY, "x509: invalid MLDSA44 public key parameters", "tbr_leaf_tlsserver_ov"},
+		{"invalid SAN", certificateWithInvalidSAN(t), linter.PARSE_OTHER, "x509: certificate contained IP address of length 3", "rfc5280_leaf"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ri := RequestInfo{endpoint: ENDPOINT_LINTCERT}
+			if err := ri.GetInput(newPostCtx("application/pkix-cert", tc.der)); err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if ri.cert != nil || ri.parseFailure != tc.wantFailure || ri.parseError == nil || ri.parseError.Error() != tc.wantError {
+				t.Fatalf("got cert=%v, failure=%d, error=%v; want failure=%d, error=%q", ri.cert != nil, ri.parseFailure, ri.parseError, tc.wantFailure, tc.wantError)
+			}
+			if !bytes.Equal(ri.decodedInput, tc.der) {
+				t.Error("the original input must be kept")
+			}
+			if findings := ri.parseErrorFindings(); len(findings) != 1 || findings[0].Severity != linter.SEVERITY_ERROR || findings[0].Finding != "Unable to parse certificate: "+tc.wantError {
+				t.Errorf("got findings %+v", findings)
+			}
+			if !ri.GetProfile("") || linter.AllProfiles[ri.profileId].Name != tc.wantProfile {
+				t.Errorf("got profile %q, want %q", linter.AllProfiles[ri.profileId].Name, tc.wantProfile)
+			}
+
+			if tc.wantFailure != linter.PARSE_KEY_ONLY {
+				if ri.dummyKeyCert != nil || ri.dummyKeyInput != nil {
+					t.Error("expected no dummy-key certificate")
+				}
+				return
+			}
+			// Only the subject public key (and the subjectKeyIdentifier computed from it) is replaced.
+			if ri.dummyKeyCert == nil || !bytes.Equal(ri.dummyKeyCert.Raw, ri.dummyKeyInput) {
+				t.Fatal("expected a parsed dummy-key certificate")
+			}
+			if !bytes.Equal(ri.dummyKeyCert.RawSubject, validCert.RawSubject) || !bytes.Equal(ri.dummyKeyCert.RawIssuer, validCert.RawIssuer) ||
+				ri.dummyKeyCert.SerialNumber.Cmp(validCert.SerialNumber) != 0 || !bytes.Equal(ri.dummyKeyCert.Signature, validCert.Signature) {
+				t.Error("expected the other fields to be kept")
+			}
+			if ri.inputMLDSAAlgorithmName() != "ML-DSA-44" {
+				t.Errorf("got key algorithm %q, want ML-DSA-44", ri.inputMLDSAAlgorithmName())
+			}
+		})
 	}
 
 	// Input that is not a certificate is still unrecognised.
-	ri = RequestInfo{endpoint: ENDPOINT_LINTCERT}
-	err = ri.GetInput(newPostCtx("application/pkix-cert", []byte("not a certificate")))
-	var cpe *certificateParseError
-	if err == nil || errors.As(err, &cpe) || inputErrorMessage(err) != "Unrecognised input" {
-		t.Errorf("got %v (%q), want Unrecognised input", err, inputErrorMessage(err))
+	ri := RequestInfo{endpoint: ENDPOINT_LINTCERT}
+	if err := ri.GetInput(newPostCtx("application/pkix-cert", []byte("not a certificate"))); err == nil {
+		t.Error("expected an error for input that is not a certificate")
+	}
+}
+
+func TestSelectInput_UnparseableCertificate(t *testing.T) {
+	valid := testcaseDER(t, "tls_ov_certificate.crt")
+	var (
+		rawInput         = &linter.Linter{}
+		rawKeyChecker    = &linter.Linter{KeyPolicyAgnostic: true, RequiresRealKey: true}
+		parsedCert       = &linter.Linter{UsesParsedCert: true}
+		parsedKeyChecker = &linter.Linter{UsesParsedCert: true, KeyPolicyAgnostic: true, RequiresRealKey: true}
+	)
+	for _, tc := range []struct {
+		name string
+		der  []byte
+		want map[*linter.Linter]linter.InputVariant
+	}{
+		{"key only", withSPKI(t, valid, withNULLParameters(t, mldsa44SPKIWithKeyLength(1312))), map[*linter.Linter]linter.InputVariant{
+			rawInput: linter.INPUT_ORIGINAL, rawKeyChecker: linter.INPUT_ORIGINAL, parsedCert: linter.INPUT_DUMMYKEY, parsedKeyChecker: linter.INPUT_NONE,
+		}},
+		{"other", certificateWithInvalidSAN(t), map[*linter.Linter]linter.InputVariant{
+			rawInput: linter.INPUT_ORIGINAL, rawKeyChecker: linter.INPUT_ORIGINAL, parsedCert: linter.INPUT_NONE, parsedKeyChecker: linter.INPUT_NONE,
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ri := RequestInfo{endpoint: ENDPOINT_LINTCERT}
+			if err := ri.GetInput(newPostCtx("application/pkix-cert", tc.der)); err != nil {
+				t.Fatal(err)
+			}
+			if !ri.GetProfile("rfc5280_leaf") {
+				t.Fatal("GetProfile returned false")
+			}
+			in := linter.RequestInput{ProfileId: ri.profileId, ParseFailure: ri.parseFailure}
+			variants := ri.inputVariants(linter.LintingRequest{DecodedInput: ri.decodedInput, Cert: ri.cert})
+			for l, want := range tc.want {
+				variant, reason := selectInput(l, in, variants)
+				if variant != want {
+					t.Errorf("%+v: got variant %d, want %d", *l, variant, want)
+				}
+				switch variant {
+				case linter.INPUT_NONE:
+					if reason != linter.CertificateNotParsed {
+						t.Errorf("%+v: got reason %q", *l, reason)
+					}
+				case linter.INPUT_ORIGINAL:
+					if req := variants[variant]; req.Cert != nil || !bytes.Equal(req.DecodedInput, tc.der) {
+						t.Errorf("%+v: expected the original input", *l)
+					}
+				case linter.INPUT_DUMMYKEY:
+					if req := variants[variant]; req.Cert != ri.dummyKeyCert || !bytes.Equal(req.DecodedInput, ri.dummyKeyInput) {
+						t.Errorf("%+v: expected the dummy-key certificate", *l)
+					}
+				}
+			}
+		})
 	}
 
-	// Autodetection does not depend on zcrypto being able to parse the certificate.
-	ri = RequestInfo{endpoint: ENDPOINT_LINTCERT, decodedInput: malformed}
-	if !ri.GetProfile("") || linter.AllProfiles[ri.profileId].Name != "tbr_leaf_tlsserver_ov" {
-		t.Errorf("got profile %q, want tbr_leaf_tlsserver_ov", linter.AllProfiles[ri.profileId].Name)
+	// A linter that reads the zcrypto-parsed certificate is never sent a request without one.
+	in := linter.RequestInput{ProfileId: linter.RFC5280_LEAF}
+	variants := map[linter.InputVariant]linter.LintingRequest{linter.INPUT_ORIGINAL: {}}
+	if variant, reason := selectInput(parsedCert, in, variants); variant != linter.INPUT_NONE || reason != linter.CertificateNotParsed {
+		t.Errorf("got variant %d (%q), want INPUT_NONE", variant, reason)
+	}
+
+	// CRLs and OCSP responses never have a zcrypto-parsed certificate, but are still sent to such a linter (e.g. zlint).
+	for _, profileId := range []linter.ProfileId{linter.RFC5280_CRL, linter.RFC6960_OCSPRESPONSE} {
+		if variant, reason := selectInput(parsedCert, linter.RequestInput{ProfileId: profileId}, variants); variant != linter.INPUT_ORIGINAL {
+			t.Errorf("profile %d: got variant %d (%q), want INPUT_ORIGINAL", profileId, variant, reason)
+		}
 	}
 }
 

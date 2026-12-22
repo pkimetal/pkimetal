@@ -38,6 +38,7 @@ func init() {
 		ParsesMLDSAKeys:   true,
 		KeyPolicyAgnostic: true,
 		RequiresRealKey:   true,
+		UsesParsedCert:    false,
 		NumInstances:      config.Config.Linter.Badkeys.NumProcesses,
 		Interface:         func() linter.LinterInterface { return &Badkeys{} },
 	}).Register()

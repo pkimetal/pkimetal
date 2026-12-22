@@ -68,13 +68,26 @@ pkimetal adds findings of its own, under the linter name `pkimetal` or the relev
 Linter | Severity | Finding | When
 --- | --- | --- | ---
 `pkimetal` | meta | `Profile: <profile>; Version: <version>` | Every successful request.
-*linter* | meta | `<linter>: Not used [Available:<bool>, Applicable:<bool>]` | The linter is disabled, or does not support the selected profile. If the linter is not applicable because of the input's subject public key, the reason follows in parentheses (e.g. `Applicable:false (cannot parse ML-DSA public keys)`).
+*linter* | meta | `<linter>: Not used [Available:<bool>, Applicable:<bool>]` | The linter is disabled, or does not support the selected profile. If the linter is not applicable because of the input's subject public key, or because the certificate could not be parsed (see below), the reason follows in parentheses (e.g. `Applicable:false (cannot parse ML-DSA public keys)`).
 `pkimetal` | error | `Subject public key algorithm <algorithm> is not permitted by profile <profile>` | The selected profile does not permit the subject public key algorithm (see the [REST API documentation](../REST_API.md#subject-public-key-algorithms)).
+`pkimetal` | error | `Unable to parse certificate: <reason>` | The input has the structure of a certificate, but pkimetal's certificate parser rejected it. See [Certificates that cannot be parsed](#certificates-that-cannot-be-parsed).
 *linter* | meta | `Queued: <duration>; Runtime: <duration>; Version: <version>` | Every request that the linter processed.
 `pkimetal` | fatal | `<linter>: linting backend timed out` | A worker exceeded `backendTimeout`.
 `pkimetal` | fatal | `<linter>: <error>` | A worker crashed, produced malformed output, or produced an output line larger than 16 MiB. An oversized line does not cause a restart, because the worker remains in sync.
 *linter* | fatal | `Recovered from panic: <details>` | A linter running within the pkimetal process panicked.
 `pkimetal` | fatal | *description of the problem* | The request was invalid, or contained an oversized INTEGER (see [`maxIntegerBits`](#maxintegerbits)).
+
+### Certificates that cannot be parsed
+
+pkimetal parses each certificate input with [zcrypto](https://github.com/zmap/zcrypto), which rejects some malformed certificates (for example, one whose ML-DSA public key has the wrong length). If the input has the structure of a certificate (a `Certificate` whose `TBSCertificate` fields, up to and including the `subjectPublicKeyInfo`, are well-formed) but zcrypto cannot parse it, linting continues anyway, so that each linter can report what it finds:
+
+- pkimetal reports `Unable to parse certificate: <reason>`, at `error` severity.
+- Profile autodetection does not need zcrypto, so it works as usual. A self-signed root certificate is identified by its matching subject and issuer names (and key identifiers), since its signature cannot be checked.
+- Linters that parse the input themselves (e.g. certlint, pkilint and x509lint) are sent the original input. Some of them may also report that they cannot parse it.
+- If zcrypto can parse the certificate once its subject public key is replaced by a dummy key, the linters that need zcrypto's parsed certificate (zlint, ctlint and ftfy) are sent that version, in which only the subject public key (and a `subjectKeyIdentifier` computed from it) differs. Linters that check the key itself (pwnedkeys and rocacheck) are not used.
+- Otherwise, none of the linters that need zcrypto's parsed certificate are used.
+
+Linting a Merkle Tree Certificate or `TBSCertificateLogEntry` that zcrypto cannot parse is not supported: the request fails with a fatal `Unable to parse certificate: <reason>` finding. Input that does not have the structure of a certificate is reported as `Unrecognised input`.
 
 Linter workers that encounter an unexpected error whilst linting an input report it as a fatal finding (e.g. `F: Exception: ...`) from that linter and continue serving subsequent requests.
 

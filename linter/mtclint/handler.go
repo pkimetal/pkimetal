@@ -27,6 +27,7 @@ func init() {
 		ParsesMLDSAKeys:   true,
 		KeyPolicyAgnostic: false,
 		RequiresRealKey:   false,
+		UsesParsedCert:    false,
 		NumInstances:      config.Config.Linter.Mtclint.NumGoroutines,
 		Interface:         func() linter.LinterInterface { return &Mtclint{} },
 	}).Register()

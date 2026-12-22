@@ -42,6 +42,7 @@ func init() {
 		ParsesMLDSAKeys:   false,
 		KeyPolicyAgnostic: false,
 		RequiresRealKey:   false,
+		UsesParsedCert:    false,
 		NumInstances:      config.Config.Linter.X509lint.NumGoroutines,
 		Interface:         func() linter.LinterInterface { return &X509lint{} },
 	}).Register()

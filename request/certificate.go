@@ -2,7 +2,6 @@ package request
 
 import (
 	"encoding/pem"
-	"errors"
 	"fmt"
 	"math/big"
 	"slices"
@@ -14,6 +13,8 @@ import (
 	"github.com/zmap/zcrypto/encoding/asn1"
 	"github.com/zmap/zcrypto/x509"
 	"github.com/zmap/zcrypto/x509/pkix"
+	"golang.org/x/crypto/cryptobyte"
+	cbasn1 "golang.org/x/crypto/cryptobyte/asn1"
 )
 
 type tbsCertificatePartial struct {
@@ -63,29 +64,49 @@ func (ri *RequestInfo) parseCertificateInput() (cert *x509.Certificate, err erro
 		Bytes: ri.decodedInput,
 	})
 
-	// Check that the input is a certificate before attempting to fully parse it.
-	if _, err = parseCertInfo(ri.decodedInput); err != nil {
+	// Check that the input is a certificate before attempting to fully parse it.  If zcrypto cannot parse it, linting continues without a zcrypto-parsed certificate.
+	if ri.certInfo, err = parseCertInfo(ri.decodedInput); err != nil {
 		return
 	} else if cert, err = parseCertificate(ri.decodedInput); err != nil {
-		err = &certificateParseError{err: err}
+		ri.parseError, err = err, nil
+		ri.makeDummyKeyCertificate()
 	}
 	return
 }
 
-// certificateParseError reports that the input has the structure of a certificate, but zcrypto could not parse it.
-type certificateParseError struct {
-	err error
+// makeDummyKeyCertificate determines whether zcrypto could not parse the certificate only because of its subject public key, by parsing a copy in which the key is replaced by a dummy key and every other field (including the signature) is kept.  If so, that copy is retained for the linters that need a zcrypto-parsed certificate.
+func (ri *RequestInfo) makeDummyKeyCertificate() {
+	ri.parseFailure = linter.PARSE_OTHER
+	tbs, err := tbsconv.TBSCertificateToDummyKeyTBSCertificate(ri.certInfo.rawTBSCertificate)
+	if err != nil {
+		return
+	}
+	var b cryptobyte.Builder
+	b.AddASN1(cbasn1.SEQUENCE, func(b *cryptobyte.Builder) {
+		b.AddBytes(tbs)
+		b.AddBytes(ri.certInfo.rawSignature)
+	})
+	der, err := b.Bytes()
+	if err != nil {
+		return
+	}
+	cert, err := parseCertificate(der)
+	if err != nil {
+		return
+	}
+	ri.parseFailure, ri.dummyKeyInput, ri.dummyKeyCert = linter.PARSE_KEY_ONLY, der, cert
 }
 
-func (e *certificateParseError) Error() string { return e.err.Error() }
-func (e *certificateParseError) Unwrap() error { return e.err }
-
-// inputErrorMessage returns the finding to report for an error from GetInput.
-func inputErrorMessage(err error) string {
-	if cpe := (*certificateParseError)(nil); errors.As(err, &cpe) {
-		return "Unable to parse certificate: " + cpe.Error()
+// parseErrorFindings returns an error finding if zcrypto could not parse the certificate input.
+func (ri *RequestInfo) parseErrorFindings() []linter.LintingResult {
+	if ri.parseError == nil {
+		return nil
 	}
-	return "Unrecognised input"
+	return []linter.LintingResult{{
+		LinterName: linter.PKIMETAL_NAME,
+		Severity:   linter.SEVERITY_ERROR,
+		Finding:    "Unable to parse certificate: " + ri.parseError.Error(),
+	}}
 }
 
 func (ri *RequestInfo) makeDummyCertificate() (err error) {

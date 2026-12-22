@@ -43,6 +43,7 @@ func init() {
 		ParsesMLDSAKeys:   false,
 		KeyPolicyAgnostic: true,
 		RequiresRealKey:   true,
+		UsesParsedCert:    false,
 		NumInstances:      config.Config.Linter.Paranoid.NumProcesses,
 		ReadySignal:       linter.PKIMETAL_READY,
 		Interface:         func() linter.LinterInterface { return &Paranoid{} },

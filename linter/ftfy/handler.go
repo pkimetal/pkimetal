@@ -51,6 +51,7 @@ func init() {
 		ParsesMLDSAKeys:   false,
 		KeyPolicyAgnostic: false,
 		RequiresRealKey:   false,
+		UsesParsedCert:    true,
 		NumInstances:      config.Config.Linter.Ftfy.NumProcesses,
 		Interface:         func() linter.LinterInterface { return &Ftfy{} },
 	}).Register()

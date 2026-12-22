@@ -5,6 +5,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"html"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -37,6 +38,13 @@ type RequestInfo struct {
 	// The certificate converted from an MTC with an ML-DSA key, keeping that key.
 	realKeyInput []byte
 	realKeyCert  *x509.Certificate
+	// The parts of a certificate input that are parsed without zcrypto.
+	certInfo *certInfo
+	// If zcrypto could not parse the certificate input: its error, whether a dummy key fixed it, and if so, the certificate with the dummy key.
+	parseError    error
+	parseFailure  linter.CertParseFailure
+	dummyKeyInput []byte
+	dummyKeyCert  *x509.Certificate
 }
 
 type LintResult struct {
@@ -86,13 +94,16 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 		} else if requestBody := fhctx.Request.Body(); len(requestBody) == 0 {
 			errorMessage = "Empty request body"
 		} else if err = ri.GetInput(fhctx); err != nil {
-			errorMessage = inputErrorMessage(err)
+			errorMessage = "Unrecognised input"
 		} else if n := max(findOversizedInteger(ri.decodedInput, config.Config.Linter.MaxIntegerBits), findOversizedInteger(ri.mtcInput, config.Config.Linter.MaxIntegerBits)); n > 0 {
 			errorMessage = fmt.Sprintf("Input contains a %d-bit INTEGER, which exceeds the %d-bit limit", n, config.Config.Linter.MaxIntegerBits)
 		} else if !ri.GetProfile(paramS(fhctx, "profile")) {
 			errorMessage = "Unrecognised profile"
 		} else if !ri.ProfileMatchesEndpoint() {
 			errorMessage = "Profile not applicable to this endpoint"
+		} else if ri.parseError != nil && slices.Contains(linter.MtcProfileIDs, ri.profileId) {
+			// Linting a Merkle Tree Certificate (or TBSCertificateLogEntry) that zcrypto cannot parse is not supported.
+			errorMessage = "Unable to parse certificate: " + ri.parseError.Error()
 		} else if err = ri.convertMTCCertificate(); err != nil {
 			errorMessage = "Unable to convert Merkle Tree Certificate"
 		} else if ri.minimumSeverity, ok = linter.Severity[paramS(fhctx, "severity")]; !ok {
@@ -111,34 +122,14 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 
 			// Determine the versions of the input that the linters can be sent.
 			mldsaAlgorithm := ri.inputMLDSAAlgorithmName()
-			in := linter.RequestInput{ProfileId: ri.profileId, MTCForm: ri.mtcForm, KeyIsMLDSA: mldsaAlgorithm != ""}
-			variants := map[linter.InputVariant]linter.LintingRequest{linter.INPUT_DUMMYKEY: lreq, linter.INPUT_REALKEY: lreq}
-			if ri.mtcInput == nil {
-				variants[linter.INPUT_ORIGINAL] = lreq
-			} else {
-				lreqOriginal := lreq
-				lreqOriginal.B64Input = ri.mtcB64Input()
-				lreqOriginal.DecodedInput = ri.mtcInput
-				lreqOriginal.Cert = ri.mtcCert
-				lreqOriginal.MTCForm = ri.mtcForm
-				variants[linter.INPUT_ORIGINAL] = lreqOriginal
-			}
-			if ri.realKeyInput != nil {
-				lreqRealKey := lreq
-				lreqRealKey.B64Input = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ri.realKeyInput}))
-				lreqRealKey.DecodedInput = ri.realKeyInput
-				lreqRealKey.Cert = ri.realKeyCert
-				variants[linter.INPUT_REALKEY] = lreqRealKey
-			}
+			in := linter.RequestInput{ProfileId: ri.profileId, MTCForm: ri.mtcForm, KeyIsMLDSA: mldsaAlgorithm != "", ParseFailure: ri.parseFailure}
+			variants := ri.inputVariants(lreq)
 
 			// Send the linting request to (one of) each linter's backend(s), for each linter that is both available and applicable.
 			var lresp []linter.LintingResult
 			nlresp := 0
 			for _, l := range linter.Linters {
-				variant, reason := linter.INPUT_NONE, ""
-				if l.SupportsProfile(lreq.ProfileId) {
-					variant, reason = l.SelectInput(in)
-				}
+				variant, reason := selectInput(l, in, variants)
 				if isApplicable := variant != linter.INPUT_NONE; isApplicable && (l.NumInstances > 0) {
 					l.ReqChannel <- variants[variant]
 					nlresp++
@@ -157,6 +148,7 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 
 			// The profiles belong to pkimetal, so pkimetal reports a subject public key algorithm that the profile does not permit.
 			lresp = append(lresp, keyAlgorithmFindings(ri.profileId, mldsaAlgorithm)...)
+			lresp = append(lresp, ri.parseErrorFindings()...)
 
 			// Wait for all of the used linters to finish writing results to the
 			// response channel, or for the request deadline to be exceeded.
@@ -239,6 +231,49 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 	}()
 
 	return health.CompleteRequest(ctxWithDeadline, doneChan)
+}
+
+// inputVariants returns the versions of the input that the linters can be sent, each based on lreq (which holds the input as submitted, or as converted from an MTC).
+func (ri *RequestInfo) inputVariants(lreq linter.LintingRequest) map[linter.InputVariant]linter.LintingRequest {
+	variants := map[linter.InputVariant]linter.LintingRequest{linter.INPUT_DUMMYKEY: lreq, linter.INPUT_REALKEY: lreq}
+	if ri.mtcInput == nil {
+		variants[linter.INPUT_ORIGINAL] = lreq
+	} else {
+		lreqOriginal := lreq
+		lreqOriginal.B64Input = ri.mtcB64Input()
+		lreqOriginal.DecodedInput = ri.mtcInput
+		lreqOriginal.Cert = ri.mtcCert
+		lreqOriginal.MTCForm = ri.mtcForm
+		variants[linter.INPUT_ORIGINAL] = lreqOriginal
+	}
+	if ri.realKeyInput != nil {
+		lreqRealKey := lreq
+		lreqRealKey.B64Input = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ri.realKeyInput}))
+		lreqRealKey.DecodedInput = ri.realKeyInput
+		lreqRealKey.Cert = ri.realKeyCert
+		variants[linter.INPUT_REALKEY] = lreqRealKey
+	}
+	if ri.dummyKeyInput != nil {
+		lreqDummyKey := lreq
+		lreqDummyKey.B64Input = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ri.dummyKeyInput}))
+		lreqDummyKey.DecodedInput = ri.dummyKeyInput
+		lreqDummyKey.Cert = ri.dummyKeyCert
+		variants[linter.INPUT_DUMMYKEY] = lreqDummyKey
+	}
+	return variants
+}
+
+// selectInput determines which version of the input a linter is sent, or why the linter is not applicable.
+func selectInput(l *linter.Linter, in linter.RequestInput, variants map[linter.InputVariant]linter.LintingRequest) (linter.InputVariant, string) {
+	if !l.SupportsProfile(in.ProfileId) {
+		return linter.INPUT_NONE, ""
+	}
+	variant, reason := l.SelectInput(in)
+	// Never send a linter that reads the zcrypto-parsed certificate a certificate request without one.  (Cert is always nil for a CRL or OCSP response, which such a linter lints from the raw input.)
+	if variant != linter.INPUT_NONE && l.UsesParsedCert && variants[variant].Cert == nil && !slices.Contains(linter.NonCertificateProfileIDs, in.ProfileId) {
+		return linter.INPUT_NONE, linter.CertificateNotParsed
+	}
+	return variant, reason
 }
 
 func paramS(fhctx *fasthttp.RequestCtx, name string) string {

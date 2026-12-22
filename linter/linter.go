@@ -47,6 +47,7 @@ type Linter struct {
 	ParsesMLDSAKeys       bool    // The linter can parse ML-DSA subject public keys.
 	KeyPolicyAgnostic     bool    // The linter does not check whether the subject public key algorithm is permitted (e.g., it only checks for key weaknesses).
 	RequiresRealKey       bool    // The linter checks the subject public key itself, so it is not applicable when only a dummy key is available.
+	UsesParsedCert        bool    // The linter reads LintingRequest.Cert for a certificate input, so it can only lint a certificate that zcrypto can parse.
 	NumInstances          int
 	ReqChannel            chan LintingRequest
 	ReadySignal           string // If set, an external backend emits this line once it has finished initialising.

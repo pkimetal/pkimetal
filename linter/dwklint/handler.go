@@ -44,6 +44,7 @@ func init() {
 		ParsesMLDSAKeys:   false,
 		KeyPolicyAgnostic: false,
 		RequiresRealKey:   true,
+		UsesParsedCert:    false,
 		NumInstances:      config.Config.Linter.Dwklint.NumGoroutines,
 		Interface:         func() linter.LinterInterface { return &Dwklint{} },
 	}).Register()
