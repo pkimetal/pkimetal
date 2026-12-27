@@ -230,8 +230,23 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 	return health.CompleteRequest(ctxWithDeadline, doneChan)
 }
 
-// inputVariants returns the versions of the input that the linters can be sent, each based on lreq (which holds the input as submitted, or as converted from an MTC).
+// inputVariants returns the versions of the input that the linters can be sent, each based on lreq (which holds the input as submitted, or as converted from an MTC), and each with a description for the linters' meta findings.
 func (ri *RequestInfo) inputVariants(lreq linter.LintingRequest) map[linter.InputVariant]linter.LintingRequest {
+	isTBS := ri.endpoint == ENDPOINT_LINTTBSCERT || ri.endpoint == ENDPOINT_LINTTBSCRL || ri.endpoint == ENDPOINT_LINTTBSOCSP
+	var source string
+	switch ri.mtcForm {
+	case linter.MTCFORM_CERTIFICATE:
+		source = "converted from Merkle Tree Certificate"
+	case linter.MTCFORM_TBSCERTENTRY:
+		source = "converted from TBSCertificateLogEntry"
+	}
+	if ri.mtcInput == nil {
+		lreq.InputDescription = describeInput("as submitted", isTBS, false)
+	} else {
+		// A TBSCertificateLogEntry only has a hash of the key, and an ML-DSA key is replaced when converting an MTC.
+		lreq.InputDescription = describeInput(source, false, ri.mtcForm == linter.MTCFORM_TBSCERTENTRY || ri.inputMLDSAAlgorithmName() != "")
+	}
+
 	variants := map[linter.InputVariant]linter.LintingRequest{linter.INPUT_DUMMYKEY: lreq, linter.INPUT_REALKEY: lreq}
 	if ri.mtcInput == nil {
 		variants[linter.INPUT_ORIGINAL] = lreq
@@ -241,6 +256,7 @@ func (ri *RequestInfo) inputVariants(lreq linter.LintingRequest) map[linter.Inpu
 		lreqOriginal.DecodedInput = ri.mtcInput
 		lreqOriginal.Cert = ri.mtcCert
 		lreqOriginal.MTCForm = ri.mtcForm
+		lreqOriginal.InputDescription = "as submitted"
 		variants[linter.INPUT_ORIGINAL] = lreqOriginal
 	}
 	if ri.realKeyInput != nil {
@@ -248,6 +264,7 @@ func (ri *RequestInfo) inputVariants(lreq linter.LintingRequest) map[linter.Inpu
 		lreqRealKey.B64Input = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ri.realKeyInput}))
 		lreqRealKey.DecodedInput = ri.realKeyInput
 		lreqRealKey.Cert = ri.realKeyCert
+		lreqRealKey.InputDescription = source
 		variants[linter.INPUT_REALKEY] = lreqRealKey
 	}
 	if ri.dummyKeyInput != nil {
@@ -255,9 +272,29 @@ func (ri *RequestInfo) inputVariants(lreq linter.LintingRequest) map[linter.Inpu
 		lreqDummyKey.B64Input = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ri.dummyKeyInput}))
 		lreqDummyKey.DecodedInput = ri.dummyKeyInput
 		lreqDummyKey.Cert = ri.dummyKeyCert
+		if ri.mtcInput == nil {
+			lreqDummyKey.InputDescription = describeInput("as submitted", isTBS, true)
+		} else {
+			lreqDummyKey.InputDescription = describeInput(source, false, true)
+		}
 		variants[linter.INPUT_DUMMYKEY] = lreqDummyKey
 	}
 	return variants
+}
+
+// describeInput describes a version of the input, e.g. "as submitted, with a dummy signature and key".
+func describeInput(source string, dummySignature, dummyKey bool) string {
+	var dummies []string
+	if dummySignature {
+		dummies = append(dummies, "signature")
+	}
+	if dummyKey {
+		dummies = append(dummies, "key")
+	}
+	if len(dummies) == 0 {
+		return source
+	}
+	return source + ", with a dummy " + strings.Join(dummies, " and ")
 }
 
 // selectInput determines which version of the input a linter is sent, or why the linter is not applicable.

@@ -85,16 +85,17 @@ type readDeadliner interface {
 }
 
 type LintingRequest struct {
-	Ctx            context.Context // Carries the per-request deadline through to the linter backends.
-	B64Input       string
-	DecodedInput   []byte
-	Cert           *x509.Certificate
-	MTCForm        MTCForm // The MTC input form that DecodedInput holds, or 0 if it holds a certificate (which may have been converted from an MTC input).
-	ProfileId      ProfileId
-	QueuedAt       time.Time
-	ChecksAdded    []string
-	ChecksDisabled []string
-	RespChannel    chan LintingResult
+	Ctx              context.Context // Carries the per-request deadline through to the linter backends.
+	B64Input         string
+	DecodedInput     []byte
+	Cert             *x509.Certificate
+	MTCForm          MTCForm // The MTC input form that DecodedInput holds, or 0 if it holds a certificate (which may have been converted from an MTC input).
+	InputDescription string  // Describes which version of the input DecodedInput holds, for the linter's meta finding.
+	ProfileId        ProfileId
+	QueuedAt         time.Time
+	ChecksAdded      []string
+	ChecksDisabled   []string
+	RespChannel      chan LintingResult
 }
 
 type LintingResult struct {
@@ -615,7 +616,7 @@ func (lin *LinterInstance) serverLoop(ctx context.Context, lif LinterInterface) 
 			lin.sendResult(&lreq, LintingResult{
 				LinterName: lin.Name,
 				Severity:   SEVERITY_META,
-				Finding:    fmt.Sprintf("Queued: %v; Runtime: %v; Version: %s", queuedFor, runtime, VersionString(lin.Version)),
+				Finding:    metaFinding(queuedFor, runtime, lreq.InputDescription, lin.Version),
 			})
 			lin.queueTimeSummary.Observe(float64(queuedFor) / float64(time.Second))
 			lin.processingTimeSummary.Observe(float64(runtime) / float64(time.Second))
@@ -678,4 +679,13 @@ func GetPackagePath() string {
 		return bi.Path
 	}
 	return ""
+}
+
+// metaFinding returns the meta finding that describes how a linter processed a request.
+func metaFinding(queuedFor, runtime time.Duration, inputDescription, version string) string {
+	finding := fmt.Sprintf("Queued: %v; Runtime: %v; ", queuedFor, runtime)
+	if inputDescription != "" {
+		finding += "Input: " + inputDescription + "; "
+	}
+	return finding + "Version: " + VersionString(version)
 }

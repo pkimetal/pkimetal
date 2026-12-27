@@ -515,3 +515,65 @@ func TestUnparseableMTC(t *testing.T) {
 		})
 	}
 }
+
+func TestInputDescriptions(t *testing.T) {
+	valid := testcaseDER(t, "tls_ov_certificate.crt")
+	validCert, err := x509.ParseCertificate(valid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var (
+		nativeMTC     = &linter.Linter{Name: "mtclint", NativeMTCForms: linter.MTCFORM_CERTIFICATE | linter.MTCFORM_TBSCERTENTRY, NoConvertedMTCs: true, ParsesMLDSAKeys: true}
+		rawInput      = &linter.Linter{Name: "pkilint"}
+		rawKeyChecker = &linter.Linter{Name: "badkeys", ParsesMLDSAKeys: true, KeyPolicyAgnostic: true, RequiresRealKey: true}
+		parsedCert    = &linter.Linter{Name: "zlint", UsesParsedCert: true}
+	)
+	const (
+		submitted       = "as submitted"
+		dummyKey        = "as submitted, with a dummy key"
+		fromMTC         = "converted from Merkle Tree Certificate"
+		fromMTCDummyKey = "converted from Merkle Tree Certificate, with a dummy key"
+	)
+	for _, tc := range []struct {
+		name     string
+		endpoint Endpoint
+		input    []byte
+		want     map[*linter.Linter]string
+	}{
+		{"certificate", ENDPOINT_LINTCERT, valid, map[*linter.Linter]string{rawInput: submitted, parsedCert: submitted}},
+		{"TBSCertificate", ENDPOINT_LINTTBSCERT, validCert.RawTBSCertificate, map[*linter.Linter]string{rawInput: "as submitted, with a dummy signature", parsedCert: "as submitted, with a dummy signature"}},
+		{"certificate with malformed key", ENDPOINT_LINTCERT, withSPKI(t, valid, rsaSPKIWithNegativeModulus()), map[*linter.Linter]string{rawInput: submitted, parsedCert: dummyKey}},
+		{"MTC", ENDPOINT_LINTCERT, makeMTC(t, valid), map[*linter.Linter]string{nativeMTC: submitted, rawInput: fromMTC, parsedCert: fromMTC}},
+		{"MTC with ML-DSA key", ENDPOINT_LINTCERT, makeMTC(t, withSPKI(t, valid, mldsa44SPKI())), map[*linter.Linter]string{nativeMTC: submitted, rawInput: fromMTCDummyKey, rawKeyChecker: fromMTC, parsedCert: fromMTCDummyKey}},
+		{"MTC with malformed ML-DSA key", ENDPOINT_LINTCERT, makeMTC(t, withSPKI(t, valid, mldsa44SPKIWithKeyLength(1311))), map[*linter.Linter]string{nativeMTC: submitted, rawInput: fromMTCDummyKey, rawKeyChecker: fromMTC, parsedCert: fromMTCDummyKey}},
+		{"MTC with malformed RSA key", ENDPOINT_LINTCERT, makeMTC(t, withSPKI(t, valid, rsaSPKIWithNegativeModulus())), map[*linter.Linter]string{nativeMTC: submitted, rawInput: fromMTC, parsedCert: fromMTCDummyKey}},
+		{"TBSCertificateLogEntry", ENDPOINT_LINTTBSCERTENTRY, makeLogEntry(t, valid), map[*linter.Linter]string{nativeMTC: submitted, rawInput: "converted from TBSCertificateLogEntry, with a dummy key"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			contentType := "application/pkix-cert"
+			if tc.endpoint != ENDPOINT_LINTCERT {
+				contentType = "application/octet-stream"
+			}
+			ri := RequestInfo{endpoint: tc.endpoint}
+			if err := ri.GetInput(newPostCtx(contentType, tc.input)); err != nil {
+				t.Fatal(err)
+			}
+			if !ri.GetProfile("") {
+				t.Fatal("GetProfile returned false")
+			}
+			if err := ri.convertMTCCertificate(); err != nil {
+				t.Fatal(err)
+			}
+			in := linter.RequestInput{ProfileId: ri.profileId, MTCForm: ri.mtcForm, KeyIsMLDSA: ri.inputMLDSAAlgorithmName() != "", ParseFailure: ri.parseFailure}
+			variants := ri.inputVariants(linter.LintingRequest{DecodedInput: ri.decodedInput, Cert: ri.cert, ProfileId: ri.profileId})
+			for l, want := range tc.want {
+				variant, reason := selectInput(l, in, variants)
+				if variant == linter.INPUT_NONE {
+					t.Errorf("%s: not applicable (%s)", l.Name, reason)
+				} else if got := variants[variant].InputDescription; got != want {
+					t.Errorf("%s: got %q, want %q", l.Name, got, want)
+				}
+			}
+		})
+	}
+}
