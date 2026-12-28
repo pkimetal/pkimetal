@@ -117,8 +117,8 @@ github.com/titanous/rocacheck v0.0.0-20171023193734-afe73141d399 h1:e/5i7d4oYZ+C
 github.com/titanous/rocacheck v0.0.0-20171023193734-afe73141d399/go.mod h1:LdwHTNJT99C5fTAzDz0ud328OgXz+gierycbcIx2fRs=
 github.com/valyala/bytebufferpool v1.0.0 h1:GqA5TC/0021Y/b9FG4Oi9Mr3q7XYx6KllzawFIhcdPw=
 github.com/valyala/bytebufferpool v1.0.0/go.mod h1:6bBcMArwyJ5K/AmCkWv1jt77kVWyCJ6HpOuEn7z0Csc=
-github.com/valyala/fasthttp v1.84.0 h1:+GAQnGlmI7E00qoE9H71dEPC2OZxjz7LLxCQPIxCeBo=
-github.com/valyala/fasthttp v1.84.0/go.mod h1:447gLsZvQhIKIZef6gCivezjC4aQg8z0K2g4DeZLYqc=
+github.com/valyala/fasthttp v1.85.0 h1:SylVpFNRRbhs7IQNls4SIOnDNpo1Pht84YMTpvKMAUE=
+github.com/valyala/fasthttp v1.85.0/go.mod h1:kZIQch/uUu/NSVWak2tL9SHLS0O8kIAqWrrHmtmeic4=
 github.com/weppos/publicsuffix-go v0.50.5-0.20261219100423-ba5e096c09bd h1:6j/BfmCJo738wRn7h74OEyCFG8mDKVi2M7p+M4H8rSY=
 github.com/weppos/publicsuffix-go v0.50.5-0.20261219100423-ba5e096c09bd/go.mod h1:k6LBE+dtXZT/kVUtuCsH7JltrJi4KJu35a0dTVuZ+ag=
 github.com/zmap/zcrypto v0.0.0-20261221231705-ba7ada0b0900 h1:gKLJQgcuqMn61cByWsrXWq5e+owh7zDO8wcVzwGqb4w=
