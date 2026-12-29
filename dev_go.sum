@@ -18,8 +18,8 @@ github.com/crtsh/ccadb_data v1.20261229.75750 h1:cOr2P+M03awUpoa011j/jvj9Wqco1fo
 github.com/crtsh/ccadb_data v1.20261229.75750/go.mod h1:7CKi+iUguHfFbeHyHN4vFuT1BPO4D+6dtu5nHPn3BTE=
 github.com/crtsh/ctlint v0.0.0-20261229093012-291433187da1 h1:QSbiMv+mvBha26Or2FVFdFzOzF6Tji5dJmiTeAwNohs=
 github.com/crtsh/ctlint v0.0.0-20261229093012-291433187da1/go.mod h1:05FQyKmBM+cOzCVGwGq0yPZOZyKi557WDDX5h4t13lY=
-github.com/crtsh/ctloglists v1.20261127.113000 h1:QxVbQ29awUPWg8LboMygeircAQPHJY9QAcdBw9lb+L4=
-github.com/crtsh/ctloglists v1.20261127.113000/go.mod h1:f5b0NKoGPOkIuvn8xGFMrxlolQbw15/gKcvN2AwaDgg=
+github.com/crtsh/ctloglists v1.20261229.161900 h1:eUEbLq2u5xZpV59kqsEMVwum7iNoAKI9pUG7ARxAQCs=
+github.com/crtsh/ctloglists v1.20261229.161900/go.mod h1:61DzYyehmkwc25R9dmMPFIPIqckQA89cfxdmxiTPE3E=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/davecgh/go-spew v1.1.1/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=
 github.com/digicert/pkilint v0.13.4-0.20260922002858-820a6146e255 h1:U8YTrrJbQgfD+hljP64jFWgtwn/PzxT+mUpEIpkMyGk=
