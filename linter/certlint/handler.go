@@ -42,6 +42,7 @@ func init() {
 		ParsesMLDSAKeys:   false,
 		KeyPolicyAgnostic: false,
 		RequiresRealKey:   false,
+		UsesParsedCert:    false,
 		NumInstances:      config.Config.Linter.Certlint.NumProcesses,
 		Interface:         func() linter.LinterInterface { return &Certlint{} },
 	}).Register()

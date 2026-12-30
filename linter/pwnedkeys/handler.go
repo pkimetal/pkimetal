@@ -52,6 +52,7 @@ func init() {
 		ParsesMLDSAKeys:   false,
 		KeyPolicyAgnostic: true,
 		RequiresRealKey:   true,
+		UsesParsedCert:    true,
 		NumInstances:      config.Config.Linter.Pwnedkeys.NumGoroutines,
 		Interface:         func() linter.LinterInterface { return &Pwnedkeys{} },
 	}).Register()

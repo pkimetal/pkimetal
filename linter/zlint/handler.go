@@ -84,6 +84,7 @@ SubscriberCRL = false
 		ParsesMLDSAKeys:   false,
 		KeyPolicyAgnostic: false,
 		RequiresRealKey:   false,
+		UsesParsedCert:    true,
 		NumInstances:      config.Config.Linter.Zlint.NumGoroutines,
 		Interface:         func() linter.LinterInterface { return &Zlint{} },
 	}).Register()

@@ -5,6 +5,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"html"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -37,6 +38,13 @@ type RequestInfo struct {
 	// The certificate converted from an MTC with an ML-DSA key, keeping that key.
 	realKeyInput []byte
 	realKeyCert  *x509.Certificate
+	// The parts of a certificate input that are parsed without zcrypto.
+	certInfo *certInfo
+	// If zcrypto could not parse the certificate input: its error, whether a dummy key fixed it, and if so, the certificate with the dummy key.
+	parseError    error
+	parseFailure  linter.CertParseFailure
+	dummyKeyInput []byte
+	dummyKeyCert  *x509.Certificate
 }
 
 type LintResult struct {
@@ -111,34 +119,14 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 
 			// Determine the versions of the input that the linters can be sent.
 			mldsaAlgorithm := ri.inputMLDSAAlgorithmName()
-			in := linter.RequestInput{ProfileId: ri.profileId, MTCForm: ri.mtcForm, KeyIsMLDSA: mldsaAlgorithm != ""}
-			variants := map[linter.InputVariant]linter.LintingRequest{linter.INPUT_DUMMYKEY: lreq, linter.INPUT_REALKEY: lreq}
-			if ri.mtcInput == nil {
-				variants[linter.INPUT_ORIGINAL] = lreq
-			} else {
-				lreqOriginal := lreq
-				lreqOriginal.B64Input = ri.mtcB64Input()
-				lreqOriginal.DecodedInput = ri.mtcInput
-				lreqOriginal.Cert = ri.mtcCert
-				lreqOriginal.MTCForm = ri.mtcForm
-				variants[linter.INPUT_ORIGINAL] = lreqOriginal
-			}
-			if ri.realKeyInput != nil {
-				lreqRealKey := lreq
-				lreqRealKey.B64Input = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ri.realKeyInput}))
-				lreqRealKey.DecodedInput = ri.realKeyInput
-				lreqRealKey.Cert = ri.realKeyCert
-				variants[linter.INPUT_REALKEY] = lreqRealKey
-			}
+			in := linter.RequestInput{ProfileId: ri.profileId, MTCForm: ri.mtcForm, KeyIsMLDSA: mldsaAlgorithm != "", ParseFailure: ri.parseFailure}
+			variants := ri.inputVariants(lreq)
 
 			// Send the linting request to (one of) each linter's backend(s), for each linter that is both available and applicable.
 			var lresp []linter.LintingResult
 			nlresp := 0
 			for _, l := range linter.Linters {
-				variant, reason := linter.INPUT_NONE, ""
-				if l.SupportsProfile(lreq.ProfileId) {
-					variant, reason = l.SelectInput(in)
-				}
+				variant, reason := selectInput(l, in, variants)
 				if isApplicable := variant != linter.INPUT_NONE; isApplicable && (l.NumInstances > 0) {
 					l.ReqChannel <- variants[variant]
 					nlresp++
@@ -157,6 +145,7 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 
 			// The profiles belong to pkimetal, so pkimetal reports a subject public key algorithm that the profile does not permit.
 			lresp = append(lresp, keyAlgorithmFindings(ri.profileId, mldsaAlgorithm)...)
+			lresp = append(lresp, ri.parseErrorFindings()...)
 
 			// Wait for all of the used linters to finish writing results to the
 			// response channel, or for the request deadline to be exceeded.
@@ -175,16 +164,7 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 				}
 			}
 
-			// Sort the results by Linter Name, then Severity (most severe first), then Finding description.
-			sort.Slice(lresp, func(i, j int) bool {
-				if lresp[i].LinterName != lresp[j].LinterName {
-					return lresp[i].LinterName < lresp[j].LinterName
-				} else if lresp[i].Severity != lresp[j].Severity {
-					return lresp[i].Severity > lresp[j].Severity
-				} else {
-					return lresp[i].Finding < lresp[j].Finding
-				}
-			})
+			sortResults(lresp)
 
 			// Prepend a meta result with the selected profile and the pkimetal version.
 			lresp = append([]linter.LintingResult{{
@@ -239,6 +219,101 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 	}()
 
 	return health.CompleteRequest(ctxWithDeadline, doneChan)
+}
+
+// sortResults sorts linting results by linter name (with pkimetal's own findings first), then severity (most severe first), then finding description.
+func sortResults(lresp []linter.LintingResult) {
+	sort.SliceStable(lresp, func(i, j int) bool {
+		if iIsPkimetal, jIsPkimetal := lresp[i].LinterName == linter.PKIMETAL_NAME, lresp[j].LinterName == linter.PKIMETAL_NAME; iIsPkimetal != jIsPkimetal {
+			return iIsPkimetal
+		} else if lresp[i].LinterName != lresp[j].LinterName {
+			return lresp[i].LinterName < lresp[j].LinterName
+		} else if lresp[i].Severity != lresp[j].Severity {
+			return lresp[i].Severity > lresp[j].Severity
+		} else {
+			return lresp[i].Finding < lresp[j].Finding
+		}
+	})
+}
+
+// inputVariants returns the versions of the input that the linters can be sent, each based on lreq (which holds the input as submitted, or as converted from an MTC), and each with a description for the linters' meta findings.
+func (ri *RequestInfo) inputVariants(lreq linter.LintingRequest) map[linter.InputVariant]linter.LintingRequest {
+	isTBS := ri.endpoint == ENDPOINT_LINTTBSCERT || ri.endpoint == ENDPOINT_LINTTBSCRL || ri.endpoint == ENDPOINT_LINTTBSOCSP
+	var source string
+	switch ri.mtcForm {
+	case linter.MTCFORM_CERTIFICATE:
+		source = "converted from Merkle Tree Certificate"
+	case linter.MTCFORM_TBSCERTENTRY:
+		source = "converted from TBSCertificateLogEntry"
+	}
+	if ri.mtcInput == nil {
+		lreq.InputDescription = describeInput("as submitted", isTBS, false)
+	} else {
+		// A TBSCertificateLogEntry only has a hash of the key, and an ML-DSA key is replaced when converting an MTC.
+		lreq.InputDescription = describeInput(source, false, ri.mtcForm == linter.MTCFORM_TBSCERTENTRY || ri.inputMLDSAAlgorithmName() != "")
+	}
+
+	variants := map[linter.InputVariant]linter.LintingRequest{linter.INPUT_DUMMYKEY: lreq, linter.INPUT_REALKEY: lreq}
+	if ri.mtcInput == nil {
+		variants[linter.INPUT_ORIGINAL] = lreq
+	} else {
+		lreqOriginal := lreq
+		lreqOriginal.B64Input = ri.mtcB64Input()
+		lreqOriginal.DecodedInput = ri.mtcInput
+		lreqOriginal.Cert = ri.mtcCert
+		lreqOriginal.MTCForm = ri.mtcForm
+		lreqOriginal.InputDescription = "as submitted"
+		variants[linter.INPUT_ORIGINAL] = lreqOriginal
+	}
+	if ri.realKeyInput != nil {
+		lreqRealKey := lreq
+		lreqRealKey.B64Input = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ri.realKeyInput}))
+		lreqRealKey.DecodedInput = ri.realKeyInput
+		lreqRealKey.Cert = ri.realKeyCert
+		lreqRealKey.InputDescription = source
+		variants[linter.INPUT_REALKEY] = lreqRealKey
+	}
+	if ri.dummyKeyInput != nil {
+		lreqDummyKey := lreq
+		lreqDummyKey.B64Input = string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: ri.dummyKeyInput}))
+		lreqDummyKey.DecodedInput = ri.dummyKeyInput
+		lreqDummyKey.Cert = ri.dummyKeyCert
+		if ri.mtcInput == nil {
+			lreqDummyKey.InputDescription = describeInput("as submitted", isTBS, true)
+		} else {
+			lreqDummyKey.InputDescription = describeInput(source, false, true)
+		}
+		variants[linter.INPUT_DUMMYKEY] = lreqDummyKey
+	}
+	return variants
+}
+
+// describeInput describes a version of the input, e.g. "as submitted, with a dummy signature and key".
+func describeInput(source string, dummySignature, dummyKey bool) string {
+	var dummies []string
+	if dummySignature {
+		dummies = append(dummies, "signature")
+	}
+	if dummyKey {
+		dummies = append(dummies, "key")
+	}
+	if len(dummies) == 0 {
+		return source
+	}
+	return source + ", with a dummy " + strings.Join(dummies, " and ")
+}
+
+// selectInput determines which version of the input a linter is sent, or why the linter is not applicable.
+func selectInput(l *linter.Linter, in linter.RequestInput, variants map[linter.InputVariant]linter.LintingRequest) (linter.InputVariant, string) {
+	if !l.SupportsProfile(in.ProfileId) {
+		return linter.INPUT_NONE, ""
+	}
+	variant, reason := l.SelectInput(in)
+	// Never send a linter that reads the zcrypto-parsed certificate a certificate request without one.  (Cert is always nil for a CRL or OCSP response, which such a linter lints from the raw input.)
+	if variant != linter.INPUT_NONE && l.UsesParsedCert && variants[variant].Cert == nil && !slices.Contains(linter.NonCertificateProfileIDs, in.ProfileId) {
+		return linter.INPUT_NONE, linter.CertificateNotParsed
+	}
+	return variant, reason
 }
 
 func paramS(fhctx *fasthttp.RequestCtx, name string) string {

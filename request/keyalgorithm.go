@@ -63,6 +63,8 @@ func (ri *RequestInfo) inputMLDSAAlgorithmName() string {
 	switch {
 	case ri.mtcForm == linter.MTCFORM_TBSCERTENTRY:
 		return logEntryMLDSAAlgorithmName(ri.mtcInput)
+	case ri.certInfo != nil: // The input as submitted, even if it is an MTC that has since been converted (perhaps with a dummy key).
+		return mldsaAlgorithmName(ri.certInfo.rawSubjectPublicKey)
 	case ri.mtcCert != nil:
 		return mldsaAlgorithmName(ri.mtcCert.RawSubjectPublicKeyInfo)
 	case ri.cert != nil:

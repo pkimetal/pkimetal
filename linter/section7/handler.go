@@ -33,6 +33,7 @@ func init() {
 		ParsesMLDSAKeys:   false,
 		KeyPolicyAgnostic: false,
 		RequiresRealKey:   false,
+		UsesParsedCert:    false,
 		NumInstances:      config.Config.Linter.Section7.NumGoroutines,
 		Interface:         func() linter.LinterInterface { return &Section7{} },
 	}).Register()

@@ -141,6 +141,7 @@ func buildLinter(cfg config.RemoteLinterConfig) (*linter.Linter, error) {
 		ParsesMLDSAKeys:   cfg.ParsesMLDSAKeys,
 		KeyPolicyAgnostic: cfg.KeyPolicyAgnostic,
 		RequiresRealKey:   cfg.RequiresRealKey,
+		UsesParsedCert:    false,
 		NumInstances:      numInstances,
 		Interface:         func() linter.LinterInterface { return backend },
 	}, nil

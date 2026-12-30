@@ -24,6 +24,7 @@ func init() {
 		ParsesMLDSAKeys:   false,
 		KeyPolicyAgnostic: true,
 		RequiresRealKey:   true,
+		UsesParsedCert:    true,
 		NumInstances:      config.Config.Linter.Rocacheck.NumGoroutines,
 		Interface:         func() linter.LinterInterface { return &Rocacheck{} },
 	}).Register()
