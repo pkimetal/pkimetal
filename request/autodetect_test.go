@@ -185,9 +185,20 @@ func makeMTC(t *testing.T, der []byte) []byte {
 			b.AddBytes(tbs)
 		})
 		addMTCProofAlgorithm(b)
-		b.AddASN1BitString([]byte{0, 0, 0, 0}) // A dummy MTCProof.
+		b.AddASN1BitString(emptyMTCProof())
 	})
 	return b.BytesOrPanic()
+}
+
+// emptyMTCProof returns a structurally valid MTCProof for the subtree [0, 1), with no extensions, an empty inclusion proof and no signatures.
+func emptyMTCProof() []byte {
+	var p cryptobyte.Builder
+	p.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {}) // extensions
+	p.AddUint48(0)                                            // start
+	p.AddUint48(1)                                            // end
+	p.AddUint16LengthPrefixed(func(b *cryptobyte.Builder) {}) // inclusion_proof
+	p.AddUint24LengthPrefixed(func(b *cryptobyte.Builder) {}) // signatures
+	return p.BytesOrPanic()
 }
 
 func TestMTCCertificate_AutodetectAndConvert(t *testing.T) {
