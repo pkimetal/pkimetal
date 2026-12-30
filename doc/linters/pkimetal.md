@@ -95,7 +95,7 @@ Linter workers that encounter an unexpected error whilst linting an input report
 
 ## Severity levels
 
-The severity values are ordered from least to most severe: `meta`, `debug`, `info`, `notice`, `warning`, `error`, `bug`, `fatal`. pkimetal sorts findings in descending order of severity and applies the requested minimum severity inclusively. For example, `severity=error` includes `error`, `bug`, and `fatal` findings. The default minimum is `meta`, which includes all findings.
+The severity values are ordered from least to most severe: `meta`, `debug`, `info`, `notice`, `warning`, `error`, `bug`, `fatal`. pkimetal lists its own findings first, starting with the `Profile:` meta finding, followed by each linter's findings in order of linter name; each linter's findings are sorted in descending order of severity. pkimetal applies the requested minimum severity inclusively. For example, `severity=error` includes `error`, `bug`, and `fatal` findings. The default minimum is `meta`, which includes all findings.
 
 The values are a ranking used for filtering, not a fully normalized measure of risk across different linter engines. Their usual roles and important variations are:
 

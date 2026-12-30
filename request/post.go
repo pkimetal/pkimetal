@@ -164,16 +164,7 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 				}
 			}
 
-			// Sort the results by Linter Name, then Severity (most severe first), then Finding description.
-			sort.Slice(lresp, func(i, j int) bool {
-				if lresp[i].LinterName != lresp[j].LinterName {
-					return lresp[i].LinterName < lresp[j].LinterName
-				} else if lresp[i].Severity != lresp[j].Severity {
-					return lresp[i].Severity > lresp[j].Severity
-				} else {
-					return lresp[i].Finding < lresp[j].Finding
-				}
-			})
+			sortResults(lresp)
 
 			// Prepend a meta result with the selected profile and the pkimetal version.
 			lresp = append([]linter.LintingResult{{
@@ -228,6 +219,21 @@ func POST(fhctx *fasthttp.RequestCtx, path string) int {
 	}()
 
 	return health.CompleteRequest(ctxWithDeadline, doneChan)
+}
+
+// sortResults sorts linting results by linter name (with pkimetal's own findings first), then severity (most severe first), then finding description.
+func sortResults(lresp []linter.LintingResult) {
+	sort.SliceStable(lresp, func(i, j int) bool {
+		if iIsPkimetal, jIsPkimetal := lresp[i].LinterName == linter.PKIMETAL_NAME, lresp[j].LinterName == linter.PKIMETAL_NAME; iIsPkimetal != jIsPkimetal {
+			return iIsPkimetal
+		} else if lresp[i].LinterName != lresp[j].LinterName {
+			return lresp[i].LinterName < lresp[j].LinterName
+		} else if lresp[i].Severity != lresp[j].Severity {
+			return lresp[i].Severity > lresp[j].Severity
+		} else {
+			return lresp[i].Finding < lresp[j].Finding
+		}
+	})
 }
 
 // inputVariants returns the versions of the input that the linters can be sent, each based on lreq (which holds the input as submitted, or as converted from an MTC), and each with a description for the linters' meta findings.

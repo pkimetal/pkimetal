@@ -2,8 +2,11 @@ package request
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/pkimetal/pkimetal/linter"
 
 	"github.com/valyala/fasthttp"
 )
@@ -120,5 +123,27 @@ func TestSendHTMLResponse_EscapesLintResultFields(t *testing.T) {
 		if strings.Contains(body, unescaped) {
 			t.Errorf("HTML response contains unescaped value %q", unescaped)
 		}
+	}
+}
+
+func TestSortResults(t *testing.T) {
+	result := func(name string, severity linter.SeverityLevel, finding string) linter.LintingResult {
+		return linter.LintingResult{LinterName: name, Severity: severity, Finding: finding}
+	}
+	want := []linter.LintingResult{
+		result(linter.PKIMETAL_NAME, linter.SEVERITY_FATAL, "zlint: linting backend timed out"),
+		result(linter.PKIMETAL_NAME, linter.SEVERITY_ERROR, "Subject public key algorithm ML-DSA-44 is not permitted by profile tbr_leaf_tlsserver_dv"),
+		result(linter.PKIMETAL_NAME, linter.SEVERITY_ERROR, "Unable to parse certificate: x509: failed to unmarshal MLDSA44 public key"),
+		result("badkeys", linter.SEVERITY_WARNING, "Unsupported key type"),
+		result("badkeys", linter.SEVERITY_META, "Queued: 1µs; Runtime: 1ms; Input: as submitted; Version: v1"),
+		result("pkilint", linter.SEVERITY_FATAL, "An error occurred when attempting to decode DER-encoded ASN.1 data."),
+		result("pwnedkeys", linter.SEVERITY_META, "pwnedkeys: Not used [Available:false, Applicable:true]"),
+		result("zlint", linter.SEVERITY_NOTICE, "Check if certificate has enough embedded SCTs to meet Apple CT Policy"),
+	}
+	got := slices.Clone(want)
+	slices.Reverse(got)
+	sortResults(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
